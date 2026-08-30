@@ -1,0 +1,122 @@
+export type Language = 'id' | 'en';
+
+export const TRANSLATIONS = {
+  id: {
+    // Topbar & Global
+    searchPlaceholder: 'Cari percakapan, kontak, prompt, atau AI query... (Tekan /)',
+    aiCompare: 'Komparasi AI',
+    activeChannels: '9/9 Saluran Aktif',
+    notifications: 'Notifikasi Sistem',
+    markAllRead: 'Tandai sudah dibaca',
+    noNotifs: 'Tidak ada notifikasi baru',
+    viewAllLogs: 'Lihat Semua Log Audit & Aktivitas',
+    appearance: 'Tampilan Tema',
+    dark: 'Gelap',
+    light: 'Terang',
+    auto: 'Otomatis',
+    userManagement: 'Manajemen Pengguna & Sandi',
+    switchAccount: 'Ganti Akun / Simulasi Role',
+    workspaceSettings: 'Pengaturan Workspace',
+    securityKeys: 'Keamanan & Kunci API',
+    manageIntegrations: 'Kelola 9 Integrations',
+    logout: 'Keluar / Log Out',
+    logoutConfirm: 'Apakah Anda yakin ingin keluar dari sesi MultiChat Pro?',
+    language: 'Bahasa',
+    
+    // Sidebar
+    dashboard: 'Dashboard Utama',
+    inbox: 'Unified Inbox',
+    aiCompareNav: 'Multi-Model AI Compare',
+    aiWorkspace: 'AI Workspaces',
+    promptLibrary: 'Prompt Repository',
+    securityLogs: 'Security & Audit Logs',
+    filesMedia: 'Files & Media Vault',
+    settings: 'Pengaturan & Channel',
+    channelsAndBots: 'Saluran Chat & Bot',
+    aiEngines: 'Mesin AI Mandiri',
+    allChatsInOne: 'Semua Chat, Jadi Satu',
+    copyright: '© MultiChat Pro - app.creator.id@gmail.com',
+
+    // AI Names
+    dola: 'Dola',
+    qwen: 'Qwen',
+    chatgpt: 'ChatGPT',
+    claude: 'Claude',
+    aistudio: 'Google AI Studio',
+
+    // Common Buttons
+    save: 'Simpan',
+    cancel: 'Batal',
+    delete: 'Hapus',
+    edit: 'Edit',
+    download: 'Unduh',
+    downloading: 'Mengunduh file...',
+    refresh: 'Segarkan',
+    openExternal: 'Buka di Tab / Window Baru',
+    newChat: 'Obrolan Baru',
+    send: 'Kirim',
+    search: 'Cari',
+    addUser: 'Tambah User Baru',
+    online: 'Online',
+    connected: 'Terhubung'
+  },
+  en: {
+    // Topbar & Global
+    searchPlaceholder: 'Search conversations, contacts, prompts, or AI queries... (Press /)',
+    aiCompare: 'AI Compare',
+    activeChannels: '9/9 Channels Active',
+    notifications: 'System Notifications',
+    markAllRead: 'Mark all as read',
+    noNotifs: 'No new notifications',
+    viewAllLogs: 'View All Audit & Activity Logs',
+    appearance: 'Appearance',
+    dark: 'Dark',
+    light: 'Light',
+    auto: 'Auto',
+    userManagement: 'User & Password Management',
+    switchAccount: 'Switch Account / Simulate Role',
+    workspaceSettings: 'Workspace Settings',
+    securityKeys: 'Security & API Keys',
+    manageIntegrations: 'Manage 9 Integrations',
+    logout: 'Log Out',
+    logoutConfirm: 'Are you sure you want to log out of MultiChat Pro?',
+    language: 'Language',
+
+    // Sidebar
+    dashboard: 'Main Dashboard',
+    inbox: 'Unified Inbox',
+    aiCompareNav: 'Multi-Model AI Compare',
+    aiWorkspace: 'AI Workspaces',
+    promptLibrary: 'Prompt Repository',
+    securityLogs: 'Security & Audit Logs',
+    filesMedia: 'Files & Media Vault',
+    settings: 'Settings & Channels',
+    channelsAndBots: 'Chat Channels & Bots',
+    aiEngines: 'Independent AI Engines',
+    allChatsInOne: 'All Chats, In One',
+    copyright: '© MultiChat Pro - app.creator.id@gmail.com',
+
+    // AI Names
+    dola: 'Dola',
+    qwen: 'Qwen',
+    chatgpt: 'ChatGPT',
+    claude: 'Claude',
+    aistudio: 'Google AI Studio',
+
+    // Common Buttons
+    save: 'Save',
+    cancel: 'Cancel',
+    delete: 'Delete',
+    edit: 'Edit',
+    download: 'Download',
+    downloading: 'Downloading file...',
+    refresh: 'Refresh',
+    openExternal: 'Open in New Window / Tab',
+    newChat: 'New Chat',
+    send: 'Send',
+    search: 'Search',
+    addUser: 'Add New User',
+    online: 'Online',
+    connected: 'Connected'
+  }
+};

@@ -1,22 +1,34 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   FileText, Download, Trash2, Search, 
-  Upload, FileCheck, Eye, Plus, Sparkles
+  Upload, FileCheck, Eye, Plus, Sparkles, Check
 } from 'lucide-react';
+import { downloadFileBlob } from '../utils/downloadHelper';
+
+interface FileItem {
+  id: string;
+  name: string;
+  type: string;
+  size: string;
+  sender: string;
+  timestamp: string;
+  channel: string;
+}
 
 export const FilesPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [files, setFiles] = useState([
+  const [files, setFiles] = useState<FileItem[]>([
     {
       id: 'f_1',
-      name: 'Draft_Kontrak_MoU_OmniDesk_Berau.pdf',
+      name: 'Draft_Kontrak_MoU_Berau_Coal.pdf',
       type: 'PDF Document',
       size: '2.4 MB',
       sender: 'Siska Putri (Telegram)',
-      timestamp: 'Today, 09:30 AM',
-      channel: 'Telegram Bot'
+      timestamp: 'Hari Ini, 09:30',
+      channel: 'Telegram'
     },
     {
       id: 'f_2',
@@ -24,8 +36,8 @@ export const FilesPage: React.FC = () => {
       type: 'CAD Drawing',
       size: '8.1 MB',
       sender: 'Andi Tech Ops (WhatsApp 2)',
-      timestamp: 'Today, 08:15 AM',
-      channel: 'WhatsApp 2'
+      timestamp: 'Hari Ini, 08:15',
+      channel: 'WhatsApp #2'
     },
     {
       id: 'f_3',
@@ -33,8 +45,8 @@ export const FilesPage: React.FC = () => {
       type: 'Excel Sheet',
       size: '1.2 MB',
       sender: 'Super Admin (System Generated)',
-      timestamp: 'Yesterday',
-      channel: 'OmniDesk AI'
+      timestamp: 'Kemarin, 16:40',
+      channel: 'MultiChat Pro AI'
     },
     {
       id: 'f_4',
@@ -42,8 +54,17 @@ export const FilesPage: React.FC = () => {
       type: 'CSV Data',
       size: '420 KB',
       sender: 'Field Gateway IoT',
-      timestamp: 'Yesterday',
-      channel: 'WhatsApp 2'
+      timestamp: 'Kemarin, 14:10',
+      channel: 'WhatsApp #2'
+    },
+    {
+      id: 'f_5',
+      name: 'Executive_Summary_MultiChat_AI.pdf',
+      type: 'PDF Document',
+      size: '3.1 MB',
+      sender: 'Wahyu Ilahi (Super Admin)',
+      timestamp: '2 hari lalu',
+      channel: 'Unified Storage'
     }
   ]);
 
@@ -52,18 +73,37 @@ export const FilesPage: React.FC = () => {
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  const handleSimulateUpload = () => {
-    const newFile = {
-      id: `f_${Date.now()}`,
-      name: `Document_Upload_${Date.now().toString().slice(-4)}.pdf`,
-      type: 'PDF Document',
-      size: '1.8 MB',
-      sender: 'Wahyu Ilahi (Uploaded)',
-      timestamp: 'Just now',
-      channel: 'Unified Storage'
-    };
-    setFiles([newFile, ...files]);
-    triggerToast('File uploaded to S3-compatible cloud storage');
+  const handleDownload = (file: FileItem) => {
+    triggerToast(`Mengunduh file: ${file.name}...`);
+    downloadFileBlob(file.name, file.type);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const selectedFile = e.target.files[0];
+      const fileSize = (selectedFile.size / (1024 * 1024)).toFixed(1) + ' MB';
+      const newFile: FileItem = {
+        id: `f_${Date.now()}`,
+        name: selectedFile.name,
+        type: selectedFile.type || 'Custom Document',
+        size: fileSize,
+        sender: 'Wahyu Ilahi (Local Upload)',
+        timestamp: 'Baru saja',
+        channel: 'Unified Storage'
+      };
+      setFiles(prev => [newFile, ...prev]);
+      triggerToast(`File ${selectedFile.name} berhasil diunggah ke repositori.`);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleDelete = (id: string, name: string) => {
+    if (confirm(`Hapus file "${name}" dari cloud repository?`)) {
+      setFiles(prev => prev.filter(f => f.id !== id));
+      triggerToast(`File ${name} telah dihapus.`);
+    }
   };
 
   const filteredFiles = files.filter(f => 
@@ -84,6 +124,14 @@ export const FilesPage: React.FC = () => {
         </div>
       )}
 
+      {/* Hidden File Input for Real Uploads */}
+      <input 
+        type="file" 
+        ref={fileInputRef} 
+        onChange={handleFileChange} 
+        className="hidden" 
+      />
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -95,16 +143,17 @@ export const FilesPage: React.FC = () => {
             Files & Attachments
           </h1>
           <p className="text-xs text-slate-400">
-            Central repository for documents, PDF contracts, blueprints, and media exchanged across all 4 messaging channels.
+            Pusat penyimpanan dokumen, kontrak MoU, blueprint teknik, dan lampiran chat dari WhatsApp, Telegram, dan AI Workspace.
           </p>
         </div>
 
         <button
-          onClick={handleSimulateUpload}
+          onClick={() => fileInputRef.current?.click()}
           className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-blue-600/20 transition-all cursor-pointer shrink-0"
+          id="btn-upload-file"
         >
           <Upload size={16} />
-          <span>Upload File</span>
+          <span>Upload File Baru</span>
         </button>
       </div>
 
@@ -115,8 +164,9 @@ export const FilesPage: React.FC = () => {
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search files by filename, sender, or channel..."
-          className="w-full bg-slate-900 border border-slate-800 rounded-xl py-2.5 pl-10 pr-4 text-xs text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+          placeholder="Cari file berdasarkan nama file, pengirim, atau saluran..."
+          className="w-full bg-slate-900 border border-slate-800 rounded-xl py-2.5 pl-10 pr-4 text-xs text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all shadow-inner"
+          id="input-search-files"
         />
       </div>
 
@@ -135,40 +185,58 @@ export const FilesPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60 font-sans">
-              {filteredFiles.map((file) => (
-                <tr key={file.id} className="hover:bg-slate-800/40 transition-colors">
-                  <td className="py-3.5 flex items-center gap-3">
-                    <div className="p-2 bg-blue-500/10 text-blue-400 rounded-xl">
-                      <FileText size={16} />
-                    </div>
-                    <div>
-                      <span className="font-bold text-white block">{file.name}</span>
-                      <span className="text-[10px] text-slate-400">{file.type}</span>
-                    </div>
-                  </td>
-                  <td className="py-3.5 text-slate-300 font-mono text-[11px]">
-                    {file.channel}
-                  </td>
-                  <td className="py-3.5 text-slate-300">
-                    {file.sender}
-                  </td>
-                  <td className="py-3.5 text-slate-400 font-mono">
-                    {file.size}
-                  </td>
-                  <td className="py-3.5 text-slate-400 text-[11px] whitespace-nowrap">
-                    {file.timestamp}
-                  </td>
-                  <td className="py-3.5 text-right space-x-2">
-                    <button
-                      onClick={() => triggerToast(`Downloading ${file.name}...`)}
-                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white"
-                      title="Download"
-                    >
-                      <Download size={14} />
-                    </button>
+              {filteredFiles.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-8 text-center text-slate-400">
+                    Tidak ada file yang sesuai dengan pencarian.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filteredFiles.map((file) => (
+                  <tr key={file.id} className="hover:bg-slate-800/40 transition-colors">
+                    <td className="py-3.5 flex items-center gap-3">
+                      <div className="p-2 bg-blue-500/10 text-blue-400 rounded-xl">
+                        <FileText size={16} />
+                      </div>
+                      <div>
+                        <span className="font-bold text-white block select-all">{file.name}</span>
+                        <span className="text-[10px] text-slate-400">{file.type}</span>
+                      </div>
+                    </td>
+                    <td className="py-3.5 text-slate-300 font-mono text-[11px]">
+                      {file.channel}
+                    </td>
+                    <td className="py-3.5 text-slate-300">
+                      {file.sender}
+                    </td>
+                    <td className="py-3.5 text-slate-400 font-mono">
+                      {file.size}
+                    </td>
+                    <td className="py-3.5 text-slate-400 text-[11px] whitespace-nowrap">
+                      {file.timestamp}
+                    </td>
+                    <td className="py-3.5 text-right space-x-2">
+                      {/* REAL DOWNLOAD BUTTON */}
+                      <button
+                        onClick={() => handleDownload(file)}
+                        className="p-2 rounded-xl bg-blue-600/10 hover:bg-blue-600 text-blue-400 hover:text-white border border-blue-500/20 transition-all cursor-pointer inline-flex items-center gap-1 text-xs font-bold"
+                        title="Unduh File Langsung"
+                        id={`btn-download-${file.id}`}
+                      >
+                        <Download size={14} />
+                        <span className="hidden sm:inline">Download</span>
+                      </button>
+                      <button
+                        onClick={() => handleDelete(file.id, file.name)}
+                        className="p-2 rounded-xl bg-slate-800 hover:bg-rose-600/20 text-slate-400 hover:text-rose-400 transition-all cursor-pointer inline-flex items-center"
+                        title="Hapus File"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

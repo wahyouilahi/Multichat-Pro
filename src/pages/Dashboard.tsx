@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { 
-  MessageSquare, Users, Zap, TrendingUp, 
-  MessageCircle, Send, Globe, Bot, Sparkles, 
+  MessageSquare, Users, Zap, TrendingUp, Sparkles,
   ArrowRight, ShieldCheck, Clock, CheckCircle2,
-  Share2, Play, RefreshCw, Layers, Calendar, Cpu,
+  Share2, Play, RefreshCw, Layers,
   Lock
 } from 'lucide-react';
 import { IntegrationAccount, Conversation, PlatformId, AppUser } from '../types';
 import { ROLE_METADATA } from '../utils/rbac';
+import { BrandIcon } from '../components/common/BrandIcon';
 
 interface DashboardProps {
   integrations: IntegrationAccount[];
@@ -31,16 +31,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const connectedAccountsCount = (integrations || []).filter(i => i && i.status === 'connected').length;
 
   const getPlatformIcon = (iconType: string) => {
-    switch (iconType) {
-      case 'whatsapp': return <MessageCircle className="text-emerald-400" size={20} />;
-      case 'telegram': return <Send className="text-sky-400" size={20} />;
-      case 'messenger': return <Globe className="text-indigo-400" size={20} />;
-      case 'openai': return <Bot className="text-teal-400" size={20} />;
-      case 'anthropic': return <Zap className="text-amber-400" size={20} />;
-      case 'dola': return <Calendar className="text-violet-400" size={20} />;
-      case 'qwen': return <Cpu className="text-fuchsia-400" size={20} />;
-      default: return <Sparkles className="text-blue-400" size={20} />;
-    }
+    return <BrandIcon name={iconType} size={22} />;
   };
 
   const handleQuickBroadcast = (e: React.FormEvent) => {
@@ -83,7 +74,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
 
             <p className="text-slate-400 text-sm max-w-2xl leading-relaxed">
-              Ruang kerja terpadu mengelola <strong className="text-slate-200">2 WhatsApp instance</strong>, <strong className="text-slate-200">Telegram Bot</strong>, <strong className="text-slate-200">Messenger</strong>, dan <strong className="text-slate-200">5 Mesin AI</strong> (ChatGPT, Claude, Google AI Studio, IA Dola, IA Qwen). Seluruh riwayat obrolan dan komputasi diisolasi khusus untuk akun Anda.
+              Ruang kerja terpadu mengelola <strong className="text-slate-200">2 WhatsApp instance</strong>, <strong className="text-slate-200">Telegram</strong>, <strong className="text-slate-200">Messenger</strong>, dan <strong className="text-slate-200">5 Mesin AI</strong> (ChatGPT, Claude, Google AI Studio, Dola, Qwen). Seluruh riwayat obrolan dan komputasi diisolasi khusus untuk akun Anda.
             </p>
           </div>
 

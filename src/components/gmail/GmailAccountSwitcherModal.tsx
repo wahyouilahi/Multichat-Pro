@@ -103,7 +103,7 @@ export const GmailAccountSwitcherModal: React.FC<GmailAccountSwitcherModalProps>
                 Penyambungan Layanan Gmail & AI Gateway
               </h2>
               <p className="text-xs text-slate-400">
-                Pilih atau ganti alamat Gmail yang terhubung ke seluruh engine AI (Gemini, ChatGPT, Claude, IA Dola, IA Qwen).
+                Pilih atau ganti alamat Gmail yang terhubung ke seluruh engine AI (Gemini, ChatGPT, Claude, Dola, Qwen).
               </p>
             </div>
           </div>
@@ -272,8 +272,8 @@ export const GmailAccountSwitcherModal: React.FC<GmailAccountSwitcherModalProps>
                         <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800/50">Gemini 3.7</span>
                         <span className="text-[9px] px-1.5 py-0.5 rounded bg-teal-950 text-teal-300 border border-teal-800/50">ChatGPT 4o</span>
                         <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800/50">Claude 3.5</span>
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-violet-950 text-violet-300 border border-violet-800/50">IA Dola</span>
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-fuchsia-950 text-fuchsia-300 border border-fuchsia-800/50">IA Qwen</span>
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-violet-950 text-violet-300 border border-violet-800/50">Dola</span>
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-fuchsia-950 text-fuchsia-300 border border-fuchsia-800/50">Qwen</span>
                       </div>
                     </div>
                   </div>

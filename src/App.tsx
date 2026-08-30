@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Sidebar } from './components/layout/Sidebar';
 import { Topbar } from './components/layout/Topbar';
 import { Dashboard } from './pages/Dashboard';
@@ -35,6 +35,12 @@ import {
   ConnectedGmailAccount
 } from './types';
 import { ROLE_METADATA } from './utils/rbac';
+import { Language, TRANSLATIONS } from './utils/i18n';
+
+const USERS_STORAGE_KEY = 'multichat_users_v2';
+const CURRENT_USER_STORAGE_KEY = 'multichat_current_user_v2';
+const THEME_STORAGE_KEY = 'multichat_theme_v2';
+const LANG_STORAGE_KEY = 'multichat_lang_v2';
 
 export default function App() {
   const [currentView, setCurrentView] = useState<string>('dashboard');
@@ -42,6 +48,7 @@ export default function App() {
   const [activeAIProvider, setActiveAIProvider] = useState<PlatformId>('aistudio');
   const [comparePrompt, setComparePrompt] = useState<string>('');
   const [isAiDrafting, setIsAiDrafting] = useState<boolean>(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Application State
   const [conversations, setConversations] = useState<Conversation[]>(INITIAL_CONVERSATIONS);
@@ -55,10 +62,105 @@ export default function App() {
   const [gmailAccounts, setGmailAccounts] = useState<ConnectedGmailAccount[]>(INITIAL_GMAIL_ACCOUNTS);
   const [activeGmailEmail, setActiveGmailEmail] = useState<string>('wahyou.ilahi@gmail.com');
 
-  // User Management State
-  const [users, setUsers] = useState<AppUser[]>(INITIAL_USERS);
-  const [currentUser, setCurrentUser] = useState<AppUser>(INITIAL_USERS[0]);
+  // Persistent User Management State
+  const [users, setUsers] = useState<AppUser[]>(() => {
+    try {
+      const saved = localStorage.getItem(USERS_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch (e) {
+      console.error('Failed to load users from localStorage:', e);
+    }
+    return INITIAL_USERS;
+  });
+
+  const [currentUser, setCurrentUser] = useState<AppUser>(() => {
+    try {
+      const saved = localStorage.getItem(CURRENT_USER_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.id) {
+          return parsed;
+        }
+      }
+    } catch (e) {
+      console.error('Failed to load current user from localStorage:', e);
+    }
+    return INITIAL_USERS[0];
+  });
+
   const [isLoginModalOpen, setIsLoginModalOpen] = useState<boolean>(false);
+
+  // Appearance & Language State
+  const [theme, setTheme] = useState<'dark' | 'light' | 'system'>(() => {
+    try {
+      const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+      if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
+        return savedTheme;
+      }
+    } catch (e) {}
+    return 'dark';
+  });
+
+  const [language, setLanguage] = useState<Language>(() => {
+    try {
+      const savedLang = localStorage.getItem(LANG_STORAGE_KEY);
+      if (savedLang === 'en' || savedLang === 'id') {
+        return savedLang;
+      }
+    } catch (e) {}
+    return 'id';
+  });
+
+  // Sync users to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+    } catch (e) {
+      console.error('Failed to persist users:', e);
+    }
+  }, [users]);
+
+  // Sync current user to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(CURRENT_USER_STORAGE_KEY, JSON.stringify(currentUser));
+    } catch (e) {
+      console.error('Failed to persist current user:', e);
+    }
+  }, [currentUser]);
+
+  // Sync theme to DOM & localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch (e) {}
+
+    const isLight = theme === 'light';
+    if (isLight) {
+      document.documentElement.classList.add('light', 'theme-light');
+      document.body.classList.add('light', 'theme-light');
+    } else {
+      document.documentElement.classList.remove('light', 'theme-light');
+      document.body.classList.remove('light', 'theme-light');
+    }
+  }, [theme]);
+
+  // Sync language to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, language);
+    } catch (e) {}
+  }, [language]);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3500);
+  };
 
   // Unread badge calculation
   const totalUnreadCount = conversations.reduce((acc, c) => acc + (c.unreadCount || 0), 0);
@@ -66,7 +168,6 @@ export default function App() {
   // Gmail Account Switcher & Sync Handlers
   const handleSelectGmailAccount = (email: string) => {
     setActiveGmailEmail(email);
-    // Update all AI integrations to have connectedGmail = email
     setIntegrations(prev => prev.map(i => {
       if (i.category === 'ai') {
         return {
@@ -84,7 +185,7 @@ export default function App() {
     const newLog: AuditLog = {
       id: `log_gmail_${Date.now()}`,
       action: 'CHANGE_SETTINGS',
-      actor: `${currentUser.name} (${ROLE_METADATA[currentUser.role].label})`,
+      actor: `${currentUser.name} (${ROLE_METADATA[currentUser.role]?.label || currentUser.role})`,
       details: `Switched global connected Gmail account for all AI engines to: ${email}`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       status: 'SUCCESS',
@@ -100,7 +201,7 @@ export default function App() {
       label,
       isDefault: false,
       authStatus: 'connected',
-      connectedServices: ['Google AI Studio (Gemini)', 'ChatGPT (OpenAI)', 'Claude (Anthropic)', 'IA Dola', 'IA Qwen 2.5', 'Gmail AI Sync'],
+      connectedServices: ['Google AI Studio (Gemini)', 'ChatGPT (OpenAI)', 'Claude (Anthropic)', 'Dola', 'Qwen', 'Gmail AI Sync'],
       lastSynced: 'Baru saja'
     };
     setGmailAccounts(prev => [...prev, newAccount]);
@@ -135,7 +236,7 @@ export default function App() {
     setCurrentView('ai_compare');
   };
 
-  // User Management Actions
+  // User Management Actions with Persistence
   const handleAddUser = (newUserData: Omit<AppUser, 'id' | 'createdAt' | 'lastLogin'>) => {
     const newUser: AppUser = {
       ...newUserData,
@@ -144,23 +245,26 @@ export default function App() {
       lastLogin: 'Belum login'
     };
 
-    setUsers(prev => [newUser, ...prev]);
+    const updatedUsers = [newUser, ...users];
+    setUsers(updatedUsers);
 
     const newLog: AuditLog = {
       id: `log_usr_${Date.now()}`,
       action: 'CREATE_USER',
-      actor: `${currentUser.name} (${ROLE_METADATA[currentUser.role].label})`,
-      details: `Created new user account "${newUser.name}" (@${newUser.username}) with role: ${ROLE_METADATA[newUser.role].label}`,
+      actor: `${currentUser.name} (${ROLE_METADATA[currentUser.role]?.label || currentUser.role})`,
+      details: `Created new user account "${newUser.name}" (@${newUser.username}) with role: ${ROLE_METADATA[newUser.role]?.label || newUser.role}`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       status: 'SUCCESS',
       ipAddress: '103.144.172.84'
     };
     setAuditLogs(prev => [newLog, ...prev]);
+    showToast(`Pengguna baru "${newUser.name}" berhasil ditambahkan dan disimpan.`);
   };
 
   const handleUpdateUser = (id: string, updates: Partial<AppUser>) => {
     const targetUser = users.find(u => u.id === id);
-    setUsers(prev => prev.map(u => u.id === id ? { ...u, ...updates } : u));
+    const updatedUsers = users.map(u => u.id === id ? { ...u, ...updates } : u);
+    setUsers(updatedUsers);
     
     if (currentUser.id === id) {
       setCurrentUser(prev => ({ ...prev, ...updates }));
@@ -169,18 +273,20 @@ export default function App() {
     const newLog: AuditLog = {
       id: `log_upd_${Date.now()}`,
       action: updates.role && targetUser && updates.role !== targetUser.role ? 'CHANGE_ROLE' : 'UPDATE_USER',
-      actor: `${currentUser.name} (${ROLE_METADATA[currentUser.role].label})`,
+      actor: `${currentUser.name} (${ROLE_METADATA[currentUser.role]?.label || currentUser.role})`,
       details: `Updated user record for ${targetUser?.name || id}: ${Object.keys(updates).join(', ')}`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       status: 'SUCCESS',
       ipAddress: '103.144.172.84'
     };
     setAuditLogs(prev => [newLog, ...prev]);
+    showToast(`Data pengguna berhasil diperbarui.`);
   };
 
   const handleChangePassword = (id: string, newPassword: string) => {
     const targetUser = users.find(u => u.id === id);
-    setUsers(prev => prev.map(u => u.id === id ? { ...u, password: newPassword } : u));
+    const updatedUsers = users.map(u => u.id === id ? { ...u, password: newPassword } : u);
+    setUsers(updatedUsers);
     
     if (currentUser.id === id) {
       setCurrentUser(prev => ({ ...prev, password: newPassword }));
@@ -189,29 +295,32 @@ export default function App() {
     const newLog: AuditLog = {
       id: `log_pwd_${Date.now()}`,
       action: 'RESET_PASSWORD',
-      actor: `${currentUser.name} (${ROLE_METADATA[currentUser.role].label})`,
+      actor: `${currentUser.name} (${ROLE_METADATA[currentUser.role]?.label || currentUser.role})`,
       details: `Reset password credentials for user account "${targetUser?.name || id}" (@${targetUser?.username})`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       status: 'SUCCESS',
       ipAddress: '103.144.172.84'
     };
     setAuditLogs(prev => [newLog, ...prev]);
+    showToast(`Password pengguna berhasil diubah dan disimpan.`);
   };
 
   const handleDeleteUser = (id: string) => {
     const targetUser = users.find(u => u.id === id);
-    setUsers(prev => prev.filter(u => u.id !== id));
+    const updatedUsers = users.filter(u => u.id !== id);
+    setUsers(updatedUsers);
 
     const newLog: AuditLog = {
       id: `log_del_${Date.now()}`,
       action: 'DELETE_USER',
-      actor: `${currentUser.name} (${ROLE_METADATA[currentUser.role].label})`,
+      actor: `${currentUser.name} (${ROLE_METADATA[currentUser.role]?.label || currentUser.role})`,
       details: `Deleted user account "${targetUser?.name || id}" (@${targetUser?.username})`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       status: 'SUCCESS',
       ipAddress: '103.144.172.84'
     };
     setAuditLogs(prev => [newLog, ...prev]);
+    showToast(`Pengguna "${targetUser?.name || id}" berhasil dihapus.`);
   };
 
   const handleSwitchUser = (selectedUser: AppUser) => {
@@ -220,13 +329,46 @@ export default function App() {
     const newLog: AuditLog = {
       id: `log_sw_${Date.now()}`,
       action: 'SWITCH_USER',
-      actor: `${selectedUser.name} (${ROLE_METADATA[selectedUser.role].label})`,
-      details: `Simulated authentication session switch to @${selectedUser.username} (${ROLE_METADATA[selectedUser.role].label})`,
+      actor: `${selectedUser.name} (${ROLE_METADATA[selectedUser.role]?.label || selectedUser.role})`,
+      details: `Simulated authentication session switch to @${selectedUser.username} (${ROLE_METADATA[selectedUser.role]?.label || selectedUser.role})`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       status: 'SUCCESS',
       ipAddress: '103.144.172.84'
     };
     setAuditLogs(prev => [newLog, ...prev]);
+    showToast(`Berhasil login sebagai ${selectedUser.name} (${ROLE_METADATA[selectedUser.role]?.label || selectedUser.role})`);
+  };
+
+  // Global Logout Handler across all user levels
+  const handleLogout = () => {
+    const prevUser = currentUser;
+    const guestUser: AppUser = {
+      id: 'usr_guest',
+      name: 'Tamu / Guest User',
+      username: 'guest',
+      email: 'guest@multichat.local',
+      role: 'guest',
+      status: 'active',
+      department: 'General Public',
+      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+      createdAt: '2026-01-01',
+      lastLogin: 'Baru saja'
+    };
+
+    setCurrentUser(guestUser);
+
+    const newLog: AuditLog = {
+      id: `log_logout_${Date.now()}`,
+      action: 'LOGOUT',
+      actor: `${prevUser.name} (${ROLE_METADATA[prevUser.role]?.label || prevUser.role})`,
+      details: `User session logged out successfully`,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      status: 'SUCCESS',
+      ipAddress: '103.144.172.84'
+    };
+    setAuditLogs(prev => [newLog, ...prev]);
+    showToast(language === 'en' ? 'You have logged out successfully.' : 'Anda telah berhasil logout. Silakan login kembali.');
+    setIsLoginModalOpen(true);
   };
 
   // Send message simulation
@@ -246,7 +388,6 @@ export default function App() {
       [conversationId]: [...(prev[conversationId] || []), newMsg]
     }));
 
-    // Update conversation last message
     setConversations(prev => prev.map(c => {
       if (c.id === conversationId) {
         return {
@@ -258,11 +399,10 @@ export default function App() {
       return c;
     }));
 
-    // Add Audit Log
     const newLog: AuditLog = {
       id: `log_${Date.now()}`,
       action: 'SEND_MESSAGE',
-      actor: 'Super Admin',
+      actor: `${currentUser.name} (${ROLE_METADATA[currentUser.role]?.label || currentUser.role})`,
       details: `Sent outbound message to conversation ${conversationId} via ${platform}`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       status: 'SUCCESS',
@@ -276,7 +416,7 @@ export default function App() {
         id: `msg_reply_${Date.now()}`,
         conversationId,
         sender: 'them',
-        text: `Terima kasih atas informasinya. Pesan ini diterima dan sedang diproses oleh tim operasional OmniDesk.`,
+        text: `Terima kasih atas informasinya. Pesan ini diterima dan sedang diproses oleh tim operasional.`,
         platform,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         status: 'read'
@@ -293,7 +433,7 @@ export default function App() {
             ...c,
             lastMessage: replyMsg.text,
             lastMessageTimestamp: 'Just now',
-            unreadCount: c.unreadCount + 1
+            unreadCount: (c.unreadCount || 0) + 1
           };
         }
         return c;
@@ -301,12 +441,10 @@ export default function App() {
     }, 2500);
   };
 
-  // Star / Favorite conversation
   const handleToggleStarConversation = (id: string) => {
     setConversations(prev => prev.map(c => c.id === id ? { ...c, isStarred: !c.isStarred } : c));
   };
 
-  // Draft with AI using Gemini / AI route
   const handleDraftWithAI = async (context: string, callback: (text: string) => void) => {
     setIsAiDrafting(true);
     try {
@@ -315,7 +453,7 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           provider: 'aistudio',
-          message: `Sebagai asisten customer service profesional dan ramah di OmniDesk AI, buatkan draf balasan singkat, solutif, dan profesional untuk pesan berikut: "${context}"`,
+          message: `Sebagai asisten customer service profesional dan ramah di MultiChat, buatkan draf balasan singkat, solutif, dan profesional untuk pesan berikut: "${context}"`,
           model: 'gemini-3.7-flash',
           temperature: 0.6
         })
@@ -333,7 +471,6 @@ export default function App() {
     }
   };
 
-  // Integration toggle
   const handleToggleConnection = (id: PlatformId) => {
     setIntegrations(prev => prev.map(item => {
       if (item.id === id) {
@@ -353,7 +490,7 @@ export default function App() {
     const newLog: AuditLog = {
       id: `log_${Date.now()}`,
       action: 'CONNECT_INTEGRATION',
-      actor: 'Super Admin',
+      actor: `${currentUser.name} (${ROLE_METADATA[currentUser.role]?.label || currentUser.role})`,
       details: `Toggled connection status for channel ${id}`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       status: 'SUCCESS',
@@ -369,7 +506,7 @@ export default function App() {
         if (details.identifier) {
           if (id === 'whatsapp_1') newLabel = `${details.identifier} (Primary Instance)`;
           else if (id === 'whatsapp_2') newLabel = `${details.identifier} (Secondary Instance)`;
-          else if (id === 'telegram') newLabel = `${details.identifier} (@OmniDeskBot)`;
+          else if (id === 'telegram') newLabel = `${details.identifier} (@MultiChatBot)`;
           else newLabel = details.identifier;
         }
         return { 
@@ -382,7 +519,6 @@ export default function App() {
     }));
   };
 
-  // Prompt Library Actions
   const handleAddPrompt = (newPromptData: Omit<PromptTemplate, 'id' | 'usageCount' | 'createdAt'>) => {
     const newPrompt: PromptTemplate = {
       ...newPromptData,
@@ -402,8 +538,15 @@ export default function App() {
   };
 
   return (
-    <div className="flex h-screen w-screen bg-slate-950 text-slate-100 font-sans antialiased overflow-hidden">
+    <div className={`flex h-screen w-screen ${theme === 'light' ? 'theme-light bg-slate-50 text-slate-900' : 'bg-slate-950 text-slate-100'} font-sans antialiased overflow-hidden`}>
       
+      {/* Toast popup */}
+      {toastMessage && (
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-blue-600 text-white font-bold px-5 py-2.5 rounded-2xl text-xs shadow-2xl flex items-center gap-2 border border-blue-400/30 animate-in fade-in slide-in-from-top-4">
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
       {/* 1. Global Left Sidebar */}
       <Sidebar
         currentView={currentView}
@@ -413,6 +556,8 @@ export default function App() {
         integrations={integrations}
         totalUnreadCount={totalUnreadCount}
         currentUser={currentUser}
+        language={language}
+        onLogout={handleLogout}
       />
 
       {/* 2. Main Content View Area */}
@@ -426,12 +571,17 @@ export default function App() {
           onMarkNotificationRead={handleMarkNotificationRead}
           onClearAllNotifications={handleClearAllNotifications}
           unreadCount={totalUnreadCount}
+          theme={theme}
+          onToggleTheme={setTheme}
+          language={language}
+          onToggleLanguage={setLanguage}
           currentUser={currentUser}
           onOpenLoginModal={() => setIsLoginModalOpen(true)}
+          onLogout={handleLogout}
         />
 
         {/* Dynamic Page View Router */}
-        <main className="flex-1 min-h-0 overflow-hidden bg-slate-950">
+        <main className={`flex-1 min-h-0 overflow-hidden ${theme === 'light' ? 'bg-slate-50' : 'bg-slate-950'}`}>
           
           {/* Dashboard View */}
           {currentView === 'dashboard' && (
@@ -440,6 +590,7 @@ export default function App() {
               integrations={integrations}
               onNavigate={handleNavigate}
               onOpenQuickCompare={handleOpenAICompare}
+              currentUser={currentUser}
             />
           )}
 
@@ -466,7 +617,6 @@ export default function App() {
               onAddGmailAccount={handleAddGmailAccount}
               onRemoveGmailAccount={handleRemoveGmailAccount}
               onSendToInbox={(text) => {
-                // Pre-fill last conversation with this text
                 if (conversations[0]) {
                   handleSendMessage(conversations[0].id, text, conversations[0].platform);
                   setCurrentView('inbox');
@@ -491,9 +641,10 @@ export default function App() {
                   category: 'General AI',
                   content,
                   description: 'Saved output from AI Workspace conversation',
-                  tags: ['AI-Saved', 'OmniDesk'],
+                  tags: ['AI-Saved', 'MultiChat'],
                   isFavorite: true
                 });
+                showToast('Percakapan AI berhasil disimpan ke Prompt Library.');
               }}
             />
           )}
@@ -555,11 +706,10 @@ export default function App() {
               integrations={integrations}
               onUpdateIntegrationDetails={handleUpdateIntegrationDetails}
               onToggleConnection={handleToggleConnection}
-              activeGmailEmail={activeGmailEmail}
-              gmailAccounts={gmailAccounts}
-              onSelectGmailAccount={handleSelectGmailAccount}
-              onAddGmailAccount={handleAddGmailAccount}
-              onRemoveGmailAccount={handleRemoveGmailAccount}
+              theme={theme}
+              onToggleTheme={setTheme}
+              language={language}
+              onToggleLanguage={setLanguage}
             />
           )}
 

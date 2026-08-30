@@ -5,23 +5,35 @@ import {
   Layers, HardDrive, RefreshCw, QrCode, Smartphone,
   Phone, MessageCircle, Send, CheckCircle2, Copy,
   ExternalLink, Key, Lock, AlertCircle, Wifi, WifiOff,
-  ArrowRight, ShieldCheck, HelpCircle
+  ArrowRight, ShieldCheck, HelpCircle, Sun, Moon, Languages
 } from 'lucide-react';
 import { IntegrationAccount, PlatformId } from '../types';
+import { Language, TRANSLATIONS } from '../utils/i18n';
+import { downloadFileBlob } from '../utils/downloadHelper';
 
 interface SettingsPageProps {
   integrations?: IntegrationAccount[];
   onUpdateIntegrationDetails?: (id: PlatformId, details: any) => void;
   onToggleConnection?: (id: PlatformId) => void;
+  theme?: 'dark' | 'light' | 'system';
+  onToggleTheme?: (theme: 'dark' | 'light' | 'system') => void;
+  language?: Language;
+  onToggleLanguage?: (lang: Language) => void;
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
   integrations = [],
   onUpdateIntegrationDetails,
-  onToggleConnection
+  onToggleConnection,
+  theme = 'dark',
+  onToggleTheme = (_theme: 'dark' | 'light' | 'system') => {},
+  language = 'id',
+  onToggleLanguage = (_lang: Language) => {}
 }) => {
+  const t = TRANSLATIONS[language] || TRANSLATIONS.id;
+
   // General Workspace Settings
-  const [workspaceName, setWorkspaceName] = useState('OmniDesk AI Workspace');
+  const [workspaceName, setWorkspaceName] = useState('MultiChat Pro Workspace');
   const [timezone, setTimezone] = useState('Asia/Makassar (WITA)');
   const [autoReplyEnabled, setAutoReplyEnabled] = useState(true);
   const [aiDraftModel, setAiDraftModel] = useState('gemini-3.7-flash');
@@ -124,7 +136,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     setIsGeneratingCode(true);
     setTimeout(() => {
       setIsGeneratingCode(false);
-      // Generate 8-character alphanumeric code (e.g. K9X2-M4P8)
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let part1 = '';
       let part2 = '';
@@ -148,20 +159,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   };
 
   const handleVerifyOTP = () => {
-    if (otpInput.length < 5) {
-      triggerToast('Masukkan kode verifikasi OTP yang valid (5 digit)');
+    if (!otpInput || otpInput.trim().length < 4) {
+      triggerToast('Masukkan kode OTP valid (min. 4 angka)');
       return;
     }
-    const fullPhone = `${countryCode} ${phoneNumberInput}`;
-    if (onUpdateIntegrationDetails) {
-      onUpdateIntegrationDetails(selectedChannel, {
-        identifier: fullPhone,
-        lastActive: 'Just now',
-        authMethod: 'OTP_Phone_Verified'
-      });
-    }
-    triggerToast(`Nomor ${fullPhone} berhasil diverifikasi & terhubung!`);
-    setGeneratedPairingCode(null);
+    triggerToast(`Verifikasi OTP (${otpInput}) berhasil disetujui.`);
     setOtpInput('');
   };
 
@@ -169,39 +171,30 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     if (generatedPairingCode) {
       navigator.clipboard.writeText(generatedPairingCode);
       setCodeCopied(true);
-      setTimeout(() => setCodeCopied(false), 2000);
       triggerToast('Kode pairing disalin ke clipboard');
+      setTimeout(() => setCodeCopied(false), 2000);
     }
   };
 
   const handleSaveWorkspaceSettings = (e: React.FormEvent) => {
     e.preventDefault();
-    triggerToast('Pengaturan Workspace berhasil disimpan');
+    triggerToast('Pengaturan workspace berhasil disimpan.');
   };
 
   const handleExportAllData = () => {
     const backupData = {
-      exportDate: new Date().toISOString(),
-      workspace: workspaceName,
-      timezone,
-      version: '2.5.0-enterprise',
-      encryption: 'AES-256-GCM',
-      channels: {
-        whatsapp_1: { status: 'connected', phone: '+62 812-3456-7890' },
-        whatsapp_2: { status: 'connected', phone: '+62 813-9876-5432' },
-        telegram: { status: 'connected', identifier: '@OmniDeskBot' }
+      app: 'MultiChat Pro',
+      version: '2.4.0',
+      exportedAt: new Date().toISOString(),
+      workspace: {
+        name: workspaceName,
+        timezone,
+        aiDefaultModel: aiDraftModel
       },
-      status: 'verified'
+      copyright: 'app.creator.id@gmail.com'
     };
-
-    const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `OmniDesk_Backup_${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    triggerToast('JSON Backup berhasil diunduh');
+    downloadFileBlob(`MultiChat_Backup_${Date.now()}.json`, 'application/json', JSON.stringify(backupData, null, 2));
+    triggerToast('Data cadangan sistem berhasil diekspor.');
   };
 
   return (
@@ -211,7 +204,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-blue-600 text-white font-bold px-5 py-2.5 rounded-2xl text-xs shadow-2xl flex items-center gap-2.5 animate-in fade-in slide-in-from-top-3 border border-blue-400/30">
-          <Sparkles size={16} className="animate-spin text-amber-300" />
+          <Sparkles size={16} className="text-amber-300" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -220,14 +213,110 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       <div>
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-semibold mb-2">
           <Settings size={14} />
-          Penyettingan Sistem & Saluran Komunikasi
+          {t.settings}
         </div>
         <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
-          Settings & Channel Pairing
+          Settings & Preferences
         </h1>
         <p className="text-xs text-slate-400 mt-1">
-          Konfigurasi saluran pesan (WhatsApp 1, WhatsApp 2, Telegram) via Barcode QR atau No. HP, serta preferensi model AI dan cadangan data.
+          Konfigurasi tampilan (Light / Dark), bahasa (ID / EN), saluran WhatsApp / Telegram via Barcode QR / No. HP, serta preferensi model AI.
         </p>
+      </div>
+
+      {/* SECTION: TEMA & BAHASA (APPEARANCE & LANGUAGE) */}
+      <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-6">
+        <h2 className="text-base font-bold text-white flex items-center gap-2">
+          <Sun size={18} className="text-amber-400" />
+          <span>{t.appearance} & {t.language}</span>
+        </h2>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
+          
+          {/* Theme Selector */}
+          <div className="space-y-2">
+            <label className="block text-slate-300 font-bold text-xs uppercase tracking-wider">
+              {t.theme}
+            </label>
+            <div className="grid grid-cols-2 gap-2 bg-slate-950 p-1.5 rounded-2xl border border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleTheme('dark');
+                  triggerToast('Tema gelap (Dark Mode) diaktifkan');
+                }}
+                className={`py-2.5 px-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                  theme === 'dark' 
+                    ? 'bg-slate-800 text-white shadow-md border border-slate-700' 
+                    : 'text-slate-400 hover:text-white'
+                }`}
+                id="btn-settings-theme-dark"
+              >
+                <Moon size={14} />
+                <span>{t.dark}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleTheme('light');
+                  triggerToast('Tema terang (Light Mode) diaktifkan');
+                }}
+                className={`py-2.5 px-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                  theme === 'light' 
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' 
+                    : 'text-slate-400 hover:text-white'
+                }`}
+                id="btn-settings-theme-light"
+              >
+                <Sun size={14} />
+                <span>{t.light}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Language Selector */}
+          <div className="space-y-2">
+            <label className="block text-slate-300 font-bold text-xs uppercase tracking-wider">
+              {t.language}
+            </label>
+            <div className="grid grid-cols-2 gap-2 bg-slate-950 p-1.5 rounded-2xl border border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleLanguage('id');
+                  triggerToast('Bahasa diubah ke Bahasa Indonesia');
+                }}
+                className={`py-2.5 px-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                  language === 'id' 
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' 
+                    : 'text-slate-400 hover:text-white'
+                }`}
+                id="btn-settings-lang-id"
+              >
+                <span>🇮🇩</span>
+                <span>Bahasa Indonesia</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleLanguage('en');
+                  triggerToast('Language changed to English');
+                }}
+                className={`py-2.5 px-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                  language === 'en' 
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' 
+                    : 'text-slate-400 hover:text-white'
+                }`}
+                id="btn-settings-lang-en"
+              >
+                <span>🇬🇧</span>
+                <span>English</span>
+              </button>
+            </div>
+          </div>
+
+        </div>
       </div>
 
       {/* SECTION 1: CHANNEL PAIRING & AUTHENTICATION (WHATSAPP & TELEGRAM) */}
@@ -248,44 +337,39 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
 
           {/* Channel Selector Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-950 border border-slate-800 rounded-2xl shrink-0">
+          <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-2xl border border-slate-800 shrink-0">
             <button
               type="button"
               onClick={() => setSelectedChannel('whatsapp_1')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 selectedChannel === 'whatsapp_1'
-                  ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/30'
+                  ? 'bg-emerald-600 text-white shadow-md'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
-              id="btn-tab-wa1"
             >
               <MessageCircle size={14} />
-              <span>WhatsApp 1</span>
+              <span>WhatsApp #1</span>
             </button>
-
             <button
               type="button"
               onClick={() => setSelectedChannel('whatsapp_2')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 selectedChannel === 'whatsapp_2'
-                  ? 'bg-green-600 text-white shadow-lg shadow-green-600/30'
+                  ? 'bg-teal-600 text-white shadow-md'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
-              id="btn-tab-wa2"
             >
               <MessageCircle size={14} />
-              <span>WhatsApp 2</span>
+              <span>WhatsApp #2</span>
             </button>
-
             <button
               type="button"
               onClick={() => setSelectedChannel('telegram')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 selectedChannel === 'telegram'
-                  ? 'bg-sky-600 text-white shadow-lg shadow-sky-600/30'
+                  ? 'bg-sky-600 text-white shadow-md'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
-              id="btn-tab-telegram"
             >
               <Send size={14} />
               <span>Telegram</span>
@@ -293,319 +377,167 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
         </div>
 
-        {/* Current Channel Status Bar */}
-        <div className="p-4 bg-slate-950/80 border border-slate-800 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-3">
-            <div className={`w-3 h-3 rounded-full ${isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
-            <div>
-              <span className="font-bold text-white">
-                {selectedChannel === 'whatsapp_1' ? 'WhatsApp 1' : selectedChannel === 'whatsapp_2' ? 'WhatsApp 2' : 'Telegram Bot / Account'}
-              </span>
-              <span className="text-slate-400 ml-2">
-                Status: <strong className={isConnected ? 'text-emerald-400' : 'text-rose-400'}>{isConnected ? 'Terhubung (Online)' : 'Terputus'}</strong>
-              </span>
+        {/* Pairing Method Switcher */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <button
+            type="button"
+            onClick={() => setPairingMethod('barcode')}
+            className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 cursor-pointer ${
+              pairingMethod === 'barcode'
+                ? 'border-blue-500/60 bg-blue-600/10 text-white ring-1 ring-blue-500/50'
+                : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:bg-slate-950 hover:border-slate-700'
+            }`}
+          >
+            <div className={`p-2.5 rounded-xl ${pairingMethod === 'barcode' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400'}`}>
+              <QrCode size={20} />
             </div>
-          </div>
+            <div>
+              <p className="font-bold text-xs text-white">Metode 1: Barcode QR Scan</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Scan kode QR menggunakan kamera WhatsApp &gt; Perangkat Tertaut.
+              </p>
+            </div>
+          </button>
 
-          <div className="flex items-center gap-2">
-            {onToggleConnection && (
-              <button
-                type="button"
-                onClick={() => onToggleConnection(selectedChannel)}
-                className={`px-3 py-1.5 rounded-xl font-bold text-[11px] flex items-center gap-1.5 transition-colors ${
-                  isConnected
-                    ? 'bg-rose-500/10 text-rose-300 border border-rose-500/20 hover:bg-rose-500/20'
-                    : 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 hover:bg-emerald-500/20'
-                }`}
-              >
-                {isConnected ? <WifiOff size={12} /> : <Wifi size={12} />}
-                <span>{isConnected ? 'Putuskan Sesi' : 'Sambungkan Ulang'}</span>
-              </button>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => setPairingMethod('phone')}
+            className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 cursor-pointer ${
+              pairingMethod === 'phone'
+                ? 'border-emerald-500/60 bg-emerald-600/10 text-white ring-1 ring-emerald-500/50'
+                : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:bg-slate-950 hover:border-slate-700'
+            }`}
+          >
+            <div className={`p-2.5 rounded-xl ${pairingMethod === 'phone' ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-400'}`}>
+              <Smartphone size={20} />
+            </div>
+            <div>
+              <p className="font-bold text-xs text-white">Metode 2: Input No. HP & Kode Pairing</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Tautkan dengan nomor telepon untuk menerima 8 digit kode pairing instan.
+              </p>
+            </div>
+          </button>
         </div>
 
-        {/* Pairing Method Switcher: Barcode vs Phone Number */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-center">
-            <div className="p-1 bg-slate-950 border border-slate-800 rounded-2xl flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setPairingMethod('barcode')}
-                className={`px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
-                  pairingMethod === 'barcode'
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-                id="btn-method-barcode"
-              >
-                <QrCode size={16} />
-                <span>Via Barcode / QR Code</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPairingMethod('phone')}
-                className={`px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
-                  pairingMethod === 'phone'
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-                id="btn-method-phone"
-              >
-                <Smartphone size={16} />
-                <span>Via Input No. HP</span>
-              </button>
-            </div>
-          </div>
-
-          {/* METHOD 1: BARCODE / QR CODE */}
-          {pairingMethod === 'barcode' && (
-            <div className="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-6 flex flex-col md:flex-row items-center gap-8 animate-in fade-in">
-              {/* QR Code Container */}
-              <div className="flex flex-col items-center gap-3">
-                <div className="bg-white p-4 rounded-3xl shadow-2xl relative group border-4 border-slate-800">
-                  <div className="w-52 h-52 bg-slate-950 flex flex-col items-center justify-center rounded-2xl p-2 relative overflow-hidden">
-                    <QrCode size={160} className={selectedChannel === 'telegram' ? 'text-sky-400' : 'text-emerald-400'} />
-                    {/* Laser scan line animation */}
-                    <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-emerald-400 to-transparent animate-bounce opacity-80" />
-                  </div>
-
-                  {/* Channel icon badge in center */}
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <div className="p-2.5 rounded-xl bg-slate-900 border-2 border-white shadow-lg">
-                      {selectedChannel === 'telegram' ? (
-                        <Send size={20} className="text-sky-400" />
-                      ) : (
-                        <MessageCircle size={20} className="text-emerald-400" />
-                      )}
-                    </div>
-                  </div>
+        {/* Pairing Interactive Panels */}
+        <div className="pt-2">
+          {pairingMethod === 'barcode' ? (
+            <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row items-center justify-between gap-6">
+              <div className="space-y-3 max-w-md">
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-400 text-xs font-semibold">
+                  <RefreshCw size={12} className="animate-spin" />
+                  <span>QR Code Live Refresh ({qrCountdown}s)</span>
                 </div>
-
-                <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                  <span>Kadaluarsa dalam: <strong className="text-white font-mono">{qrCountdown}s</strong></span>
+                <h3 className="text-sm font-bold text-white">
+                  Pindai Barcode QR untuk Menyambungkan {selectedChannel.toUpperCase()}
+                </h3>
+                <ol className="text-xs text-slate-300 space-y-1.5 list-decimal list-inside leading-relaxed">
+                  <li>Buka aplikasi WhatsApp / Telegram pada smartphone Anda.</li>
+                  <li>Masuk ke menu <strong className="text-white">Pengaturan &gt; Perangkat Tertaut</strong>.</li>
+                  <li>Arahkan kamera ponsel Anda ke kode barcode di samping.</li>
+                </ol>
+                <div className="pt-2 flex items-center gap-2">
                   <button
                     type="button"
                     onClick={handleRefreshQR}
-                    className="p-1 hover:text-blue-400 transition-colors"
-                    title="Segarkan Barcode"
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <RefreshCw size={12} />
+                    <span>Segarkan QR</span>
                   </button>
-                </div>
-              </div>
-
-              {/* Instructions & Actions */}
-              <div className="flex-1 space-y-4 text-xs">
-                <div className="space-y-2">
-                  <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                    <ShieldCheck size={16} className="text-emerald-400" />
-                    Langkah Penyettingan via Barcode:
-                  </h4>
-                  <ol className="space-y-2 text-slate-300 list-decimal list-inside leading-relaxed">
-                    <li>Buka aplikasi <strong className="text-white">{selectedChannel === 'telegram' ? 'Telegram' : 'WhatsApp'}</strong> di ponsel Anda.</li>
-                    <li>
-                      {selectedChannel === 'telegram' ? (
-                        <span>Buka <strong>Pengaturan (Settings) &gt; Perangkat (Devices) &gt; Tautkan Perangkat Desktop</strong>.</span>
-                      ) : (
-                        <span>Buka menu <strong>Titik Tiga (Opsi) &gt; Perangkat Tertaut (Linked Devices) &gt; Tautkan Perangkat</strong>.</span>
-                      )}
-                    </li>
-                    <li>Arahkan kamera ponsel Anda ke layar Barcode / QR Code di samping ini.</li>
-                    <li>Sistem akan otomatis memverifikasi enkripsi end-to-end dan menyinkronkan chat.</li>
-                  </ol>
-                </div>
-
-                <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">
                   <button
                     type="button"
                     onClick={handleSimulateQRScan}
-                    disabled={isScanning}
-                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    {isScanning ? <RefreshCw size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
-                    <span>{isScanning ? 'Memverifikasi Barcode...' : 'Pindai & Sambungkan Sekarang'}</span>
+                    <CheckCircle2 size={12} />
+                    <span>{isScanning ? 'Memverifikasi...' : 'Simulasi Berhasil Scan'}</span>
                   </button>
+                </div>
+              </div>
+
+              {/* QR Mock Display */}
+              <div className="p-4 bg-white rounded-2xl shadow-xl flex flex-col items-center justify-center shrink-0">
+                <div className="w-44 h-44 bg-slate-950 rounded-xl p-2 flex flex-col items-center justify-center relative overflow-hidden">
+                  <QrCode size={130} className="text-white" />
+                  <div className="absolute inset-0 bg-gradient-to-b from-blue-500/10 via-transparent to-blue-500/10 pointer-events-none" />
+                </div>
+                <span className="text-[10px] font-mono text-slate-600 font-bold mt-2">
+                  ID: {selectedChannel.toUpperCase()}-AUTH-{qrKey}
+                </span>
+              </div>
+            </div>
+          ) : (
+            /* Phone Number Pairing */
+            <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-6 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-4">
+                  <label className="block text-xs font-bold text-white uppercase tracking-wider">
+                    Nomor Handphone Terdaftar ({selectedChannel.toUpperCase()})
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={countryCode}
+                      onChange={(e) => setCountryCode(e.target.value)}
+                      className="bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs text-white font-mono"
+                    >
+                      <option value="+62">+62 (Indonesia)</option>
+                      <option value="+60">+60 (Malaysia)</option>
+                      <option value="+65">+65 (Singapore)</option>
+                      <option value="+1">+1 (USA)</option>
+                    </select>
+                    <input
+                      type="tel"
+                      value={phoneNumberInput}
+                      onChange={(e) => setPhoneNumberInput(e.target.value)}
+                      placeholder="85250674441"
+                      className="flex-1 bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs text-white font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
 
                   <button
                     type="button"
-                    onClick={handleRefreshQR}
-                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                    onClick={handleGeneratePairingCode}
+                    disabled={isGeneratingCode}
+                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-emerald-600/20"
                   >
-                    <RefreshCw size={14} />
-                    <span>Perbarui Barcode</span>
+                    {isGeneratingCode ? <RefreshCw size={14} className="animate-spin" /> : <Smartphone size={14} />}
+                    <span>Dapatkan Kode Pairing 8-Digit</span>
                   </button>
                 </div>
-              </div>
-            </div>
-          )}
 
-          {/* METHOD 2: INPUT NO. HP (PHONE NUMBER PAIRING & OTP) */}
-          {pairingMethod === 'phone' && (
-            <div className="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-6 space-y-6 animate-in fade-in">
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                
-                {/* Left: Input Form */}
-                <div className="space-y-4">
-                  <div className="space-y-1">
-                    <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                      <Phone size={16} className="text-blue-400" />
-                      Masukkan Nomor HP {selectedChannel === 'telegram' ? 'Telegram' : 'WhatsApp'}
-                    </h4>
-                    <p className="text-[11px] text-slate-400">
-                      Tautkan menggunakan nomor telepon dengan kode pairing 8-digit resmi tanpa perlu scan barcode kamera.
-                    </p>
-                  </div>
-
-                  {/* Phone Number Input with Country Code */}
-                  <div className="space-y-1.5">
-                    <label className="block text-slate-300 font-semibold text-xs">
-                      Nomor Handphone Terdaftar
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <select
-                        value={countryCode}
-                        onChange={(e) => setCountryCode(e.target.value)}
-                        className="bg-slate-900 border border-slate-800 rounded-xl p-3 text-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 shrink-0"
-                      >
-                        <option value="+62">🇮🇩 +62 (ID)</option>
-                        <option value="+1">🇺🇸 +1 (US)</option>
-                        <option value="+65">🇸🇬 +65 (SG)</option>
-                        <option value="+60">🇲🇾 +60 (MY)</option>
-                        <option value="+61">🇦🇺 +61 (AU)</option>
-                        <option value="+44">🇬🇧 +44 (UK)</option>
-                      </select>
-
-                      <div className="relative flex-1">
-                        <input
-                          type="tel"
-                          value={phoneNumberInput}
-                          onChange={(e) => setPhoneNumberInput(e.target.value.replace(/\D/g, ''))}
-                          placeholder="81234567890"
-                          className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 text-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Action button: Generate 8-Digit Pairing Code */}
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      onClick={handleGeneratePairingCode}
-                      disabled={isGeneratingCode}
-                      className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 transition-all cursor-pointer"
-                      id="btn-generate-pairing-code"
-                    >
-                      {isGeneratingCode ? <RefreshCw size={14} className="animate-spin" /> : <Smartphone size={14} />}
-                      <span>Dapatkan Kode Pairing 8-Digit</span>
-                    </button>
-                  </div>
-
-                  {/* Telegram Bot Token Option (if Telegram selected) */}
-                  {selectedChannel === 'telegram' && (
-                    <div className="pt-3 border-t border-slate-800/80 space-y-2">
-                      <label className="block text-slate-300 font-semibold text-xs flex items-center gap-1.5">
-                        <Key size={13} className="text-amber-400" />
-                        Atau Gunakan Telegram BotFather Token:
-                      </label>
-                      <input
-                        type="password"
-                        value={telegramBotToken}
-                        onChange={(e) => setTelegramBotToken(e.target.value)}
-                        placeholder="123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
-                        className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 text-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                      <p className="text-[10px] text-slate-500">
-                        Token dari @BotFather untuk integrasi bot otomatis multi-fungsi.
-                      </p>
-                    </div>
-                  )}
-
-                </div>
-
-                {/* Right: Pairing Code Display & Verification */}
-                <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-4">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                        <Lock size={14} className="text-emerald-400" />
-                        Kode Pairing Perangkat
-                      </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 font-semibold">
-                        Official Link
-                      </span>
-                    </div>
-
+                <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between space-y-3">
+                  <div>
+                    <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                      <Lock size={14} className="text-emerald-400" />
+                      Kode Pairing Perangkat
+                    </span>
                     {generatedPairingCode ? (
-                      <div className="space-y-3">
-                        <div className="p-4 bg-slate-950 border-2 border-emerald-500/40 rounded-2xl text-center space-y-2">
-                          <span className="text-[11px] text-slate-400 block">Masukkan kode ini pada ponsel Anda:</span>
-                          <div className="text-2xl md:text-3xl font-black font-mono tracking-widest text-emerald-400 select-all">
-                            {generatedPairingCode}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={handleCopyPairingCode}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer"
-                          >
-                            {codeCopied ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
-                            <span>{codeCopied ? 'Tersalin!' : 'Salin Kode'}</span>
-                          </button>
+                      <div className="mt-3 p-3 bg-slate-950 border-2 border-emerald-500/40 rounded-xl text-center space-y-2">
+                        <span className="text-[10px] text-slate-400 block">Ketikkan kode ini pada WhatsApp ponsel Anda:</span>
+                        <div className="text-2xl font-black font-mono tracking-widest text-emerald-400 select-all">
+                          {generatedPairingCode}
                         </div>
-
-                        <div className="space-y-1.5 text-[11px] text-slate-300 bg-slate-950/50 p-3 rounded-xl border border-slate-800">
-                          <p className="font-bold text-white flex items-center gap-1">
-                            <CheckCircle2 size={13} className="text-emerald-400" />
-                            Petunjuk di Ponsel:
-                          </p>
-                          <p>1. Buka notifikasi tautan di ponsel atau masuk ke WhatsApp &gt; Perangkat Tertaut &gt; Tautkan dengan nomor telepon.</p>
-                          <p>2. Ketikkan 8 karakter kode di atas untuk menyelesaikan tautan.</p>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={handleCopyPairingCode}
+                          className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-[10px] font-semibold cursor-pointer"
+                        >
+                          {codeCopied ? 'Tersalin!' : 'Salin Kode'}
+                        </button>
                       </div>
                     ) : (
-                      <div className="p-6 bg-slate-950/70 border border-dashed border-slate-800 rounded-2xl text-center space-y-2">
-                        <Smartphone size={32} className="text-slate-600 mx-auto" />
+                      <div className="mt-3 p-4 bg-slate-950/70 border border-dashed border-slate-800 rounded-xl text-center">
+                        <Smartphone size={24} className="text-slate-600 mx-auto mb-1" />
                         <p className="text-xs font-bold text-slate-400">Belum Ada Kode Pairing Aktif</p>
-                        <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
-                          Ketikkan nomor handphone di sebelah kiri lalu klik tombol "Dapatkan Kode Pairing 8-Digit".
-                        </p>
                       </div>
                     )}
                   </div>
-
-                  {/* Manual OTP Verification Option */}
-                  <div className="pt-3 border-t border-slate-800 space-y-2">
-                    <label className="block text-[11px] font-semibold text-slate-400">
-                      Konfirmasi Kode OTP / Verifikasi SMS (Opsional):
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        maxLength={6}
-                        value={otpInput}
-                        onChange={(e) => setOtpInput(e.target.value)}
-                        placeholder="Contoh: 84920"
-                        className="flex-1 bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleVerifyOTP}
-                        className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <Check size={14} />
-                        <span>Verifikasi</span>
-                      </button>
-                    </div>
-                  </div>
-
                 </div>
-
               </div>
             </div>
           )}
-
         </div>
 
       </div>
@@ -660,11 +592,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 onChange={(e) => setAiDraftModel(e.target.value)}
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
-                <option value="gemini-3.7-flash">Google AI Studio (Gemini 3.7 Flash - Cepat & Responsif)</option>
-                <option value="gpt-4o">OpenAI (ChatGPT-4o)</option>
-                <option value="claude-3-5-sonnet">Anthropic (Claude 3.5 Sonnet)</option>
-                <option value="dola-assistant-v2">IA Dola (Smart Assistant Ops)</option>
-                <option value="qwen-2.5-72b">IA Qwen (Qwen 2.5 / Max)</option>
+                <option value="gemini-3.7-flash">Google AI Studio (Gemini 3.7 Flash)</option>
+                <option value="gpt-4o">ChatGPT (GPT-4o)</option>
+                <option value="claude-3-5-sonnet">Claude (Claude 3.5 Sonnet)</option>
+                <option value="dola-assistant-v2">Dola</option>
+                <option value="qwen-2.5-72b">Qwen (Qwen 2.5 72B)</option>
               </select>
             </div>
             <div className="flex items-center justify-between p-3 bg-slate-950 border border-slate-800 rounded-xl">
@@ -707,8 +639,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
         </div>
 
-        {/* Action Button */}
-        <div className="flex justify-end gap-3 pt-2">
+        {/* Action Button & Copyright */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
+          <span className="text-xs text-slate-500 font-mono">
+            {t.copyright}
+          </span>
+
           <button
             type="submit"
             className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-blue-600/20 transition-all cursor-pointer"

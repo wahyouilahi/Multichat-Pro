@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { 
-  Sparkles, Send, Bot, Zap, Copy, 
+  Sparkles, Send, Copy, 
   RefreshCw, Star, CheckCircle, Download,
   Clock, Hash, Share2, Layers, Check,
-  ChevronRight, AlertCircle, FileText, Calendar, Cpu
+  ChevronRight, AlertCircle, FileText
 } from 'lucide-react';
 import { AICompareResult, PlatformId } from '../types';
+import { BrandIcon } from '../components/common/BrandIcon';
 
 interface AIComparePageProps {
   initialPrompt?: string;
@@ -29,12 +30,12 @@ export const AIComparePage: React.FC<AIComparePageProps> = ({
   const [chosenFinalIndex, setChosenFinalIndex] = useState<number | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const availableProviders: { id: PlatformId; name: string; model: string; icon: string; color: string }[] = [
-    { id: 'aistudio', name: 'Google AI Studio', model: 'gemini-3.7-flash', icon: 'sparkles', color: 'border-blue-500/40 bg-blue-500/10 text-blue-300' },
-    { id: 'chatgpt', name: 'ChatGPT', model: 'gpt-4o', icon: 'bot', color: 'border-teal-500/40 bg-teal-500/10 text-teal-300' },
-    { id: 'claude', name: 'Claude AI', model: 'claude-3-5-sonnet', icon: 'zap', color: 'border-amber-500/40 bg-amber-500/10 text-amber-300' },
-    { id: 'dola', name: 'IA Dola Assistant', model: 'dola-assistant-v2', icon: 'calendar', color: 'border-violet-500/40 bg-violet-500/10 text-violet-300' },
-    { id: 'qwen', name: 'IA Qwen 2.5', model: 'qwen-2.5-72b', icon: 'cpu', color: 'border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-300' }
+  const availableProviders: { id: PlatformId; name: string; model: string; color: string }[] = [
+    { id: 'aistudio', name: 'Google AI Studio', model: 'gemini-3.7-flash', color: 'border-blue-500/40 bg-blue-500/10 text-blue-300' },
+    { id: 'chatgpt', name: 'ChatGPT', model: 'gpt-4o', color: 'border-teal-500/40 bg-teal-500/10 text-teal-300' },
+    { id: 'claude', name: 'Claude AI', model: 'claude-3-5-sonnet', color: 'border-amber-500/40 bg-amber-500/10 text-amber-300' },
+    { id: 'dola', name: 'Dola', model: 'dola-assistant-v2', color: 'border-violet-500/40 bg-violet-500/10 text-violet-300' },
+    { id: 'qwen', name: 'Qwen', model: 'qwen-2.5-72b', color: 'border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-300' }
   ];
 
   const triggerToast = (msg: string) => {
@@ -208,11 +209,7 @@ export const AIComparePage: React.FC<AIComparePageProps> = ({
               >
                 <div className="min-w-0 pr-2">
                   <div className="flex items-center gap-1.5">
-                    {p.icon === 'bot' && <Bot size={14} />}
-                    {p.icon === 'zap' && <Zap size={14} />}
-                    {p.icon === 'sparkles' && <Sparkles size={14} />}
-                    {p.icon === 'calendar' && <Calendar size={14} />}
-                    {p.icon === 'cpu' && <Cpu size={14} />}
+                    <BrandIcon name={p.id} size={15} />
                     <h5 className="font-bold text-xs truncate">{p.name}</h5>
                   </div>
                   <span className="text-[10px] opacity-70 font-mono block mt-0.5">{p.model}</span>
@@ -287,7 +284,7 @@ export const AIComparePage: React.FC<AIComparePageProps> = ({
           </div>
           <h3 className="text-base font-bold text-white">Ready for Multi-AI Comparison</h3>
           <p className="text-xs text-slate-400 max-w-md">
-            Click "Broadcast to All Models" to generate simultaneous responses from ChatGPT, Claude, Google AI Studio, IA Dola, and IA Qwen side-by-side.
+            Click "Broadcast to All Models" to generate simultaneous responses from ChatGPT, Claude, Google AI Studio, Dola, and Qwen side-by-side.
           </p>
         </div>
       ) : (
@@ -333,11 +330,7 @@ export const AIComparePage: React.FC<AIComparePageProps> = ({
                         res.provider === 'qwen' ? 'bg-fuchsia-500/20 text-fuchsia-400' :
                         'bg-blue-500/20 text-blue-400'
                       }`}>
-                        {res.provider.includes('chatgpt') ? <Bot size={16} /> :
-                         res.provider.includes('claude') ? <Zap size={16} /> :
-                         res.provider === 'dola' ? <Calendar size={16} /> :
-                         res.provider === 'qwen' ? <Cpu size={16} /> :
-                         <Sparkles size={16} />}
+                        <BrandIcon name={res.provider} size={18} />
                       </div>
                       <div className="min-w-0">
                         <h4 className="font-bold text-xs text-white truncate">

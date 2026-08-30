@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { 
   Search, Bell, Sparkles, Shield, User, 
   Check, Moon, Sun, Monitor, X, ExternalLink,
-  MessageCircle, Send, Globe, Bot, Zap, Key, Users, LogIn, Fingerprint
+  MessageCircle, Send, Globe, Bot, Zap, Key, Users, LogIn, Fingerprint,
+  LogOut, Languages
 } from 'lucide-react';
 import { AppNotification, PlatformId, AppUser } from '../../types';
 import { ROLE_METADATA } from '../../utils/rbac';
+import { Language, TRANSLATIONS } from '../../utils/i18n';
 
 interface TopbarProps {
   onNavigate: (route: string, platformId?: PlatformId) => void;
@@ -18,8 +20,11 @@ interface TopbarProps {
   unreadCount?: number;
   theme?: 'dark' | 'light' | 'system';
   onToggleTheme?: (theme: 'dark' | 'light' | 'system') => void;
+  language?: Language;
+  onToggleLanguage?: (lang: Language) => void;
   currentUser?: AppUser;
   onOpenLoginModal?: () => void;
+  onLogout?: () => void;
 }
 
 export const Topbar: React.FC<TopbarProps> = ({
@@ -33,18 +38,29 @@ export const Topbar: React.FC<TopbarProps> = ({
   unreadCount = 0,
   theme = 'dark',
   onToggleTheme = (_theme: 'dark' | 'light' | 'system') => {},
+  language = 'id',
+  onToggleLanguage = (_lang: Language) => {},
   currentUser,
-  onOpenLoginModal
+  onOpenLoginModal,
+  onLogout
 }) => {
   const [showNotifPopover, setShowNotifPopover] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
 
+  const t = TRANSLATIONS[language] || TRANSLATIONS.id;
   const unreadNotifs = (notifications || []).filter(n => n && !n.read);
   const userRole = currentUser?.role || 'super_admin';
-  const roleMeta = ROLE_METADATA[userRole];
+  const roleMeta = ROLE_METADATA[userRole] || ROLE_METADATA.super_admin;
+
+  const handleLogoutClick = () => {
+    setShowProfileMenu(false);
+    if (onLogout) {
+      onLogout();
+    }
+  };
 
   return (
-    <header className="h-16 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl flex items-center justify-between px-6 z-20 shrink-0 select-none">
+    <header className="h-16 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl flex items-center justify-between px-4 sm:px-6 z-20 shrink-0 select-none transition-colors">
       
       {/* Global Search Bar */}
       <div className="flex-1 max-w-xl relative">
@@ -54,7 +70,7 @@ export const Topbar: React.FC<TopbarProps> = ({
             type="text" 
             value={globalSearchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search conversations, contacts, prompts, or AI queries... (Press '/' to focus)" 
+            placeholder={t.searchPlaceholder} 
             className="w-full bg-slate-900/90 border border-slate-800 text-slate-200 placeholder-slate-400 text-xs rounded-xl py-2 pl-10 pr-9 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all shadow-inner"
             id="input-global-search"
           />
@@ -70,39 +86,69 @@ export const Topbar: React.FC<TopbarProps> = ({
       </div>
 
       {/* Right Controls & Indicators */}
-      <div className="flex items-center gap-3 ml-4">
+      <div className="flex items-center gap-2 sm:gap-3 ml-4">
         
+        {/* Language Switcher Button */}
+        <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-1 shadow-sm">
+          <button
+            onClick={() => onToggleLanguage('id')}
+            className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+              language === 'id' 
+                ? 'bg-blue-600 text-white shadow' 
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+            title="Bahasa Indonesia"
+            id="btn-lang-id"
+          >
+            <span>🇮🇩</span>
+            <span className="hidden sm:inline">ID</span>
+          </button>
+          <button
+            onClick={() => onToggleLanguage('en')}
+            className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+              language === 'en' 
+                ? 'bg-blue-600 text-white shadow' 
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+            title="English"
+            id="btn-lang-en"
+          >
+            <span>🇬🇧</span>
+            <span className="hidden sm:inline">EN</span>
+          </button>
+        </div>
+
         {/* Quick Launch AI Compare Button */}
         <button
-          onClick={() => onNavigate('ai-compare')}
-          className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500/20 via-purple-500/20 to-blue-500/20 border border-amber-500/30 text-amber-300 hover:text-amber-200 hover:border-amber-400 text-xs font-semibold shadow-sm transition-all"
+          onClick={() => onNavigate('ai_compare')}
+          className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500/20 via-purple-500/20 to-blue-500/20 border border-amber-500/30 text-amber-300 hover:text-amber-200 hover:border-amber-400 text-xs font-semibold shadow-sm transition-all cursor-pointer"
           id="btn-topbar-quick-compare"
         >
           <Sparkles size={14} className="text-amber-400 animate-spin" />
-          <span>AI Compare</span>
+          <span>{t.aiCompare}</span>
         </button>
 
         {/* Global Connection Health Status Pill */}
         <div 
           onClick={() => onNavigate('integrations')}
           className="cursor-pointer hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 hover:border-slate-700 text-[11px] text-slate-300 font-medium transition-all"
-          title="All 9/9 Integrations Online & Active"
+          title={t.activeChannels}
           id="badge-integrations-status"
         >
           <span className="relative flex h-2 w-2">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
           </span>
-          <span>9/9 Channels Active</span>
+          <span>{t.activeChannels}</span>
         </div>
 
         {/* Notification Bell */}
         <div className="relative">
           <button 
             onClick={() => setShowNotifPopover(!showNotifPopover)}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-900 transition-colors relative"
+            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-900 transition-colors relative cursor-pointer"
             id="btn-topbar-notifications"
-            title="Notifications"
+            title={t.notifications}
           >
             <Bell size={18} />
             {unreadNotifs.length > 0 && (
@@ -119,7 +165,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                 <div className="flex items-center gap-2">
                   <Bell size={16} className="text-blue-400" />
                   <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-                    System Notifications
+                    {t.notifications}
                   </h4>
                   {unreadNotifs.length > 0 && (
                     <span className="text-[10px] bg-blue-600/30 text-blue-300 px-1.5 py-0.2 rounded font-bold">
@@ -132,7 +178,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                     onClick={onClearAllNotifications}
                     className="text-[10px] text-slate-400 hover:text-slate-200"
                   >
-                    Mark all read
+                    {t.markAllRead}
                   </button>
                 )}
               </div>
@@ -140,7 +186,7 @@ export const Topbar: React.FC<TopbarProps> = ({
               <div className="max-h-80 overflow-y-auto divide-y divide-slate-800/60">
                 {notifications.length === 0 ? (
                   <div className="p-6 text-center text-xs text-slate-400">
-                    No new notifications
+                    {t.noNotifs}
                   </div>
                 ) : (
                   notifications.map((n) => (
@@ -201,7 +247,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                   }}
                   className="text-[11px] text-blue-400 hover:text-blue-300 font-medium flex items-center justify-center gap-1 w-full py-1"
                 >
-                  <span>View All Audit & Activity Logs</span>
+                  <span>{t.viewAllLogs}</span>
                   <ExternalLink size={12} />
                 </button>
               </div>
@@ -239,7 +285,7 @@ export const Topbar: React.FC<TopbarProps> = ({
           </button>
 
           {showProfileMenu && (
-            <div className="absolute right-0 mt-3 w-64 bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2">
+            <div className="absolute right-0 mt-3 w-72 bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2">
               <div className="p-3 border-b border-slate-800 bg-slate-950/40 rounded-xl mb-2">
                 <p className="text-xs font-bold text-white">{currentUser?.name || 'Wahyu Ilahi'}</p>
                 <p className="text-[10px] text-slate-400 truncate font-mono">{currentUser?.email || 'wahyu.ilahi@beraucoal.co.id'}</p>
@@ -252,32 +298,26 @@ export const Topbar: React.FC<TopbarProps> = ({
               {/* Theme Switcher */}
               <div className="px-3 py-2 border-b border-slate-800 mb-2">
                 <p className="text-[10px] uppercase font-bold text-slate-400 mb-1.5 tracking-wider">
-                  Appearance
+                  {t.appearance}
                 </p>
-                <div className="grid grid-cols-3 gap-1 bg-slate-950 p-1 rounded-lg">
+                <div className="grid grid-cols-2 gap-1 bg-slate-950 p-1 rounded-lg">
                   <button 
                     onClick={() => onToggleTheme('dark')}
-                    className={`flex items-center justify-center gap-1 py-1 rounded text-[10px] font-medium transition-all ${
-                      theme === 'dark' ? 'bg-slate-800 text-white shadow' : 'text-slate-400 hover:text-white'
+                    className={`flex items-center justify-center gap-1 py-1 rounded text-[10px] font-medium transition-all cursor-pointer ${
+                      theme === 'dark' ? 'bg-slate-800 text-white shadow font-bold' : 'text-slate-400 hover:text-white'
                     }`}
+                    id="btn-theme-dark"
                   >
-                    <Moon size={12} /> Dark
+                    <Moon size={12} /> {t.dark}
                   </button>
                   <button 
                     onClick={() => onToggleTheme('light')}
-                    className={`flex items-center justify-center gap-1 py-1 rounded text-[10px] font-medium transition-all ${
-                      theme === 'light' ? 'bg-slate-800 text-white shadow' : 'text-slate-400 hover:text-white'
+                    className={`flex items-center justify-center gap-1 py-1 rounded text-[10px] font-medium transition-all cursor-pointer ${
+                      theme === 'light' ? 'bg-blue-600 text-white shadow font-bold' : 'text-slate-400 hover:text-white'
                     }`}
+                    id="btn-theme-light"
                   >
-                    <Sun size={12} /> Light
-                  </button>
-                  <button 
-                    onClick={() => onToggleTheme('system')}
-                    className={`flex items-center justify-center gap-1 py-1 rounded text-[10px] font-medium transition-all ${
-                      theme === 'system' ? 'bg-slate-800 text-white shadow' : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <Monitor size={12} /> Auto
+                    <Sun size={12} /> {t.light}
                   </button>
                 </div>
               </div>
@@ -291,7 +331,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                   className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors flex items-center gap-2"
                 >
                   <Users size={14} className="text-amber-400" />
-                  <span>Manajemen User & Password</span>
+                  <span>{t.userManagement}</span>
                 </button>
 
                 {onOpenLoginModal && (
@@ -303,7 +343,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                     className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-blue-400 hover:bg-blue-600/20 hover:text-blue-300 transition-colors flex items-center gap-2"
                   >
                     <Fingerprint size={14} />
-                    <span>Ganti Akun / Simulasi Role</span>
+                    <span>{t.switchAccount}</span>
                   </button>
                 )}
 
@@ -314,7 +354,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                   }}
                   className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
                 >
-                  Workspace Settings
+                  {t.workspaceSettings}
                 </button>
                 <button 
                   onClick={() => {
@@ -323,7 +363,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                   }}
                   className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
                 >
-                  Security & API Keys
+                  {t.securityKeys}
                 </button>
                 <button 
                   onClick={() => {
@@ -332,8 +372,21 @@ export const Topbar: React.FC<TopbarProps> = ({
                   }}
                   className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
                 >
-                  Manage 9 Integrations
+                  {t.manageIntegrations}
                 </button>
+
+                {/* LOG OUT BUTTON FOR ALL LEVELS */}
+                <div className="pt-2 border-t border-slate-800/80">
+                  <button 
+                    onClick={handleLogoutClick}
+                    className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 transition-colors flex items-center gap-2 cursor-pointer"
+                    id="btn-topbar-logout"
+                  >
+                    <LogOut size={14} className="text-rose-400" />
+                    <span>{t.logout}</span>
+                  </button>
+                </div>
+
               </div>
             </div>
           )}

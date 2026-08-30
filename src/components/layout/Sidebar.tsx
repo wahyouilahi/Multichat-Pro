@@ -1,71 +1,70 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { 
-  LayoutDashboard, MessageSquare, Bot, 
-  Settings, Shield, Library, Zap, 
-  MessageCircle, Send, Globe, ChevronLeft, ChevronRight,
-  Sparkles, FileText, Activity, Radio, Calendar, Cpu,
-  Users, Lock, ShieldCheck, UserCheck, HelpCircle
+  LayoutDashboard, Inbox, Sparkles, Bot, Zap, 
+  Library, Shield, FileText, Settings, ChevronLeft, 
+  ChevronRight, MessageSquare, Plus, Activity,
+  Layers, Lock, Users, Calendar, Cpu, LogOut, CheckCircle2, ShieldCheck
 } from 'lucide-react';
-import { PlatformId, AppUser } from '../../types';
+import { PlatformId, IntegrationAccount, AppUser } from '../../types';
 import { ROLE_METADATA } from '../../utils/rbac';
+import { Language, TRANSLATIONS } from '../../utils/i18n';
+import { BrandIcon } from '../common/BrandIcon';
 
 interface SidebarProps {
-  activeRoute?: string;
-  currentView?: string;
+  currentView: string;
   activePlatformFilter?: PlatformId;
   activeAIProvider?: PlatformId;
-  onNavigate: (route: string, platformId?: PlatformId) => void;
-  collapsed?: boolean;
-  onToggleCollapse?: () => void;
-  integrations?: any[];
+  onNavigate: (view: string, platformId?: PlatformId) => void;
+  integrations?: IntegrationAccount[];
   totalUnreadCount?: number;
-  unreadCount?: number;
   currentUser?: AppUser;
+  language?: Language;
+  onLogout?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
-  activeRoute,
   currentView,
   activePlatformFilter,
-  activeAIProvider,
+  activeAIProvider = 'aistudio',
   onNavigate,
-  collapsed = false,
-  onToggleCollapse,
   integrations = [],
   totalUnreadCount = 0,
-  unreadCount = 0,
-  currentUser
+  currentUser,
+  language = 'id',
+  onLogout
 }) => {
-  const currentActive = activeRoute || currentView || 'dashboard';
-  const effectiveUnread = totalUnreadCount || unreadCount || 0;
-  const userRole = currentUser?.role || 'super_admin';
-  const roleMeta = ROLE_METADATA[userRole];
+  const [collapsed, setCollapsed] = useState(false);
+  const t = TRANSLATIONS[language] || TRANSLATIONS.id;
 
-  const getStatusColor = (status: string) => {
+  const currentActive = currentView;
+  const userRole = currentUser?.role || 'super_admin';
+  const roleMeta = ROLE_METADATA[userRole] || ROLE_METADATA.super_admin;
+
+  const getIntegration = (id: PlatformId) => integrations.find(i => i.id === id);
+
+  const getStatusColor = (status?: string) => {
     switch (status) {
-      case 'connected': return 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]';
-      case 'connecting': return 'bg-amber-400 animate-pulse';
+      case 'connected': return 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]';
+      case 'connecting': return 'bg-amber-500 animate-pulse';
       default: return 'bg-rose-500';
     }
   };
 
-  const getIntegration = (id: string) => (integrations || []).find(i => i && i.id === id);
-
   return (
     <aside 
-      className={`h-screen bg-slate-950 border-r border-slate-800/80 flex flex-col transition-all duration-300 z-30 shrink-0 select-none ${
-        collapsed ? 'w-20' : 'w-64'
+      className={`relative flex flex-col border-r border-slate-800/80 bg-slate-950 transition-all duration-300 z-30 select-none ${
+        collapsed ? 'w-20' : 'w-64 sm:w-72'
       }`}
     >
       {/* Brand Header */}
-      <div className="h-16 flex items-center justify-between px-4 border-b border-slate-800/80 bg-slate-950/60 backdrop-blur-md">
+      <div className="flex items-center justify-between h-16 px-4 border-b border-slate-800/80 bg-slate-950/50">
         <div 
-          className="flex items-center gap-3 cursor-pointer overflow-hidden" 
           onClick={() => onNavigate('dashboard')}
-          id="btn-sidebar-logo"
+          className="flex items-center gap-3 cursor-pointer overflow-hidden"
+          title="MultiChat Pro"
         >
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center font-black text-white shadow-lg shadow-blue-600/20 shrink-0">
-            <Radio className="w-5 h-5 animate-pulse" />
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/25 shrink-0">
+            <Layers size={20} className="animate-pulse" />
           </div>
           {!collapsed && (
             <div className="flex flex-col min-w-0">
@@ -73,84 +72,100 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 MultiChat <span className="text-blue-400">Pro</span>
               </span>
               <span className="text-[10px] text-slate-400 font-medium tracking-wider uppercase mt-1 truncate">
-                All Chats, In One
+                {t.allChatsInOne}
               </span>
             </div>
           )}
         </div>
 
-        <button 
-          onClick={onToggleCollapse}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/60 transition-colors"
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          id="btn-toggle-sidebar"
+        {/* Collapse Sidebar Button */}
+        <button
+          onClick={() => setCollapsed(!collapsed)}
+          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-900 transition-colors hidden md:block cursor-pointer"
+          title={collapsed ? "Expand Sidebar" : "Collapse Sidebar"}
         >
           {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
         </button>
       </div>
 
-      {/* Navigation Links */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden p-3 space-y-6 scrollbar-thin scrollbar-thumb-slate-800">
+      {/* Navigation Links Area */}
+      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6 scrollbar-thin scrollbar-thumb-slate-800">
         
-        {/* Main Section */}
+        {/* Main Hub Section */}
         <div>
           {!collapsed && (
             <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold mb-2 px-3">
-              Main
+              Main Hub
             </p>
           )}
           <div className="space-y-1">
             <button
               onClick={() => onNavigate('dashboard')}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                 currentActive === 'dashboard' 
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' 
+                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30 font-bold' 
                   : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
               }`}
               id="nav-dashboard"
-              title="Dashboard"
+              title={t.dashboard}
             >
               <LayoutDashboard size={18} className="shrink-0" />
-              {!collapsed && <span className="truncate">Dashboard</span>}
+              {!collapsed && <span className="truncate">{t.dashboard}</span>}
             </button>
 
             <button
               onClick={() => onNavigate('inbox')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                 currentActive === 'inbox' && !activePlatformFilter
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' 
+                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30 font-bold' 
                   : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
               }`}
               id="nav-unified-inbox"
-              title="Unified Inbox"
+              title={t.inbox}
             >
               <div className="flex items-center gap-3 truncate">
-                <MessageSquare size={18} className="shrink-0" />
-                {!collapsed && <span className="truncate">Unified Inbox</span>}
+                <Inbox size={18} className="shrink-0" />
+                {!collapsed && <span className="truncate">{t.inbox}</span>}
               </div>
-              {effectiveUnread > 0 && (
-                <span className="bg-emerald-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0 animate-pulse">
-                  {effectiveUnread}
+              {totalUnreadCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white shrink-0 shadow-sm">
+                  {totalUnreadCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => onNavigate('ai_compare')}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
+                currentActive === 'ai_compare' 
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30 font-bold' 
+                  : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+              }`}
+              id="nav-ai-compare"
+              title={t.aiCompareNav}
+            >
+              <div className="flex items-center gap-3 truncate">
+                <Sparkles size={18} className="text-amber-400 shrink-0 animate-pulse" />
+                {!collapsed && <span className="truncate">{t.aiCompareNav}</span>}
+              </div>
+              {!collapsed && (
+                <span className="text-[9px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded border border-amber-500/30 font-mono">
+                  5x AI
                 </span>
               )}
             </button>
           </div>
         </div>
 
-        {/* Communication Channels */}
+        {/* Communication Channels Section */}
         <div>
           {!collapsed && (
-            <div className="flex items-center justify-between px-3 mb-2">
-              <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
-                Communication
-              </p>
-              <span className="text-[9px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded font-mono">
-                4 Ch
-              </span>
-            </div>
+            <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold mb-2 px-3">
+              {t.channelsAndBots}
+            </p>
           )}
           <div className="space-y-1">
-            {/* WhatsApp 1 */}
+            {/* WhatsApp Instance 1 */}
             <button
               onClick={() => onNavigate('inbox', 'whatsapp_1')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
@@ -159,23 +174,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
               }`}
               id="nav-wa-1"
-              title="WhatsApp 1"
+              title="WhatsApp #1"
             >
               <div className="flex items-center gap-3 truncate">
-                <MessageCircle size={16} className="text-emerald-400 shrink-0" />
-                {!collapsed && <span className="truncate">WhatsApp 1</span>}
+                <BrandIcon name="whatsapp" size={17} />
+                {!collapsed && <span className="truncate">WhatsApp #1</span>}
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {!collapsed && getIntegration('whatsapp_1')?.unreadCount ? (
-                  <span className="text-[10px] bg-emerald-500/20 text-emerald-400 font-bold px-1.5 py-0.2 rounded">
-                    {getIntegration('whatsapp_1')?.unreadCount}
-                  </span>
-                ) : null}
-                <div className={`w-2 h-2 rounded-full ${getStatusColor(getIntegration('whatsapp_1')?.status || 'connected')}`} />
-              </div>
+              <div className={`w-2 h-2 rounded-full ${getStatusColor(getIntegration('whatsapp_1')?.status || 'connected')}`} />
             </button>
 
-            {/* WhatsApp 2 */}
+            {/* WhatsApp Instance 2 */}
             <button
               onClick={() => onNavigate('inbox', 'whatsapp_2')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
@@ -184,23 +192,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
               }`}
               id="nav-wa-2"
-              title="WhatsApp 2"
+              title="WhatsApp #2"
             >
               <div className="flex items-center gap-3 truncate">
-                <MessageCircle size={16} className="text-green-400 shrink-0" />
-                {!collapsed && <span className="truncate">WhatsApp 2</span>}
+                <BrandIcon name="whatsapp" size={17} />
+                {!collapsed && <span className="truncate">WhatsApp #2</span>}
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {!collapsed && getIntegration('whatsapp_2')?.unreadCount ? (
-                  <span className="text-[10px] bg-green-500/20 text-green-400 font-bold px-1.5 py-0.2 rounded">
-                    {getIntegration('whatsapp_2')?.unreadCount}
-                  </span>
-                ) : null}
-                <div className={`w-2 h-2 rounded-full ${getStatusColor(getIntegration('whatsapp_2')?.status || 'connected')}`} />
-              </div>
+              <div className={`w-2 h-2 rounded-full ${getStatusColor(getIntegration('whatsapp_2')?.status || 'connected')}`} />
             </button>
 
-            {/* Telegram */}
+            {/* Telegram Channel */}
             <button
               onClick={() => onNavigate('inbox', 'telegram')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
@@ -212,32 +213,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title="Telegram"
             >
               <div className="flex items-center gap-3 truncate">
-                <Send size={16} className="text-sky-400 shrink-0" />
-                {!collapsed && <span className="truncate">Telegram Support</span>}
+                <BrandIcon name="telegram" size={17} />
+                {!collapsed && <span className="truncate">Telegram</span>}
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {!collapsed && getIntegration('telegram')?.unreadCount ? (
-                  <span className="text-[10px] bg-sky-500/20 text-sky-400 font-bold px-1.5 py-0.2 rounded">
-                    {getIntegration('telegram')?.unreadCount}
-                  </span>
-                ) : null}
-                <div className={`w-2 h-2 rounded-full ${getStatusColor(getIntegration('telegram')?.status || 'connected')}`} />
-              </div>
+              <div className={`w-2 h-2 rounded-full ${getStatusColor(getIntegration('telegram')?.status || 'connected')}`} />
             </button>
 
-            {/* Messenger */}
+            {/* Messenger Channel */}
             <button
               onClick={() => onNavigate('inbox', 'messenger')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
                 currentActive === 'inbox' && activePlatformFilter === 'messenger'
-                  ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/30' 
+                  ? 'bg-blue-600/20 text-blue-300 border border-blue-500/30' 
                   : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
               }`}
               id="nav-messenger"
-              title="Facebook Messenger"
+              title="FB Messenger Solution"
             >
               <div className="flex items-center gap-3 truncate">
-                <Globe size={16} className="text-indigo-400 shrink-0" />
+                <BrandIcon name="messenger" size={17} />
                 {!collapsed && <span className="truncate">FB Messenger</span>}
               </div>
               <div className={`w-2 h-2 rounded-full ${getStatusColor(getIntegration('messenger')?.status || 'connected')}`} />
@@ -245,54 +239,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
-        {/* AI Workspace */}
+        {/* Dedicated AI Engines Section */}
         <div>
           {!collapsed && (
-            <div className="flex items-center justify-between px-3 mb-2">
-              <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
-                AI Workspace
-              </p>
-              <span className="text-[9px] bg-purple-950/80 text-purple-300 px-1.5 py-0.5 rounded font-mono border border-purple-800/40">
-                Multi-AI
-              </span>
-            </div>
+            <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold mb-2 px-3">
+              {t.aiEngines}
+            </p>
           )}
           <div className="space-y-1">
-            {/* AI Compare */}
-            <button
-              onClick={() => onNavigate('ai_compare')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
-                currentActive === 'ai_compare' 
-                  ? 'bg-gradient-to-r from-amber-500/30 to-purple-600/30 text-amber-300 border border-amber-500/40 shadow-sm' 
-                  : 'text-amber-400/90 hover:bg-slate-900 hover:text-amber-300'
-              }`}
-              id="nav-ai-compare"
-              title="AI Compare Mode"
-            >
-              <div className="flex items-center gap-3 truncate">
-                <Sparkles size={16} className="text-amber-400 shrink-0 animate-bounce" />
-                {!collapsed && <span className="truncate">AI Compare Mode</span>}
-              </div>
-              {!collapsed && (
-                <span className="text-[9px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider">
-                  Live
-                </span>
-              )}
-            </button>
-
-            {/* Google AI Studio / Gemini */}
+            {/* Google AI Studio */}
             <button
               onClick={() => onNavigate('ai_workspace', 'aistudio')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
-                currentActive === 'ai_workspace' && (activeAIProvider === 'aistudio' || !activeAIProvider)
+                currentActive === 'ai_workspace' && activeAIProvider === 'aistudio'
                   ? 'bg-blue-600/20 text-blue-300 border border-blue-500/30' 
                   : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
               }`}
               id="nav-ai-studio"
-              title="Google AI Studio"
+              title="Google AI Studio (Gemini)"
             >
               <div className="flex items-center gap-3 truncate">
-                <Sparkles size={16} className="text-blue-400 shrink-0" />
+                <BrandIcon name="aistudio" size={17} />
                 {!collapsed && <span className="truncate">Google AI Studio</span>}
               </div>
               <div className={`w-2 h-2 rounded-full ${getStatusColor(getIntegration('aistudio')?.status || 'connected')}`} />
@@ -310,8 +277,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title="ChatGPT (OpenAI)"
             >
               <div className="flex items-center gap-3 truncate">
-                <Bot size={16} className="text-teal-400 shrink-0" />
-                {!collapsed && <span className="truncate">ChatGPT</span>}
+                <BrandIcon name="chatgpt" size={17} />
+                {!collapsed && <span className="truncate">ChatGPT (OpenAI)</span>}
               </div>
               <div className={`w-2 h-2 rounded-full ${getStatusColor(getIntegration('chatgpt')?.status || 'connected')}`} />
             </button>
@@ -328,13 +295,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title="Claude (Anthropic)"
             >
               <div className="flex items-center gap-3 truncate">
-                <Zap size={16} className="text-amber-400 shrink-0" />
+                <BrandIcon name="claude" size={17} />
                 {!collapsed && <span className="truncate">Claude AI</span>}
               </div>
               <div className={`w-2 h-2 rounded-full ${getStatusColor(getIntegration('claude')?.status || 'connected')}`} />
             </button>
 
-            {/* IA Dola */}
+            {/* Dola (Renamed from IA Dola) */}
             <button
               onClick={() => onNavigate('ai_workspace', 'dola')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
@@ -343,16 +310,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
               }`}
               id="nav-ia-dola"
-              title="IA Dola (Smart Assistant)"
+              title="Dola"
             >
               <div className="flex items-center gap-3 truncate">
-                <Calendar size={16} className="text-violet-400 shrink-0" />
-                {!collapsed && <span className="truncate">IA Dola (Smart Ops)</span>}
+                <BrandIcon name="dola" size={17} />
+                {!collapsed && <span className="truncate">Dola</span>}
               </div>
               <div className={`w-2 h-2 rounded-full ${getStatusColor(getIntegration('dola')?.status || 'connected')}`} />
             </button>
 
-            {/* IA Qwen */}
+            {/* Qwen (Renamed from IA Qwen) */}
             <button
               onClick={() => onNavigate('ai_workspace', 'qwen')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
@@ -361,11 +328,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
               }`}
               id="nav-ia-qwen"
-              title="IA Qwen (Qwen 2.5 / Max)"
+              title="Qwen"
             >
               <div className="flex items-center gap-3 truncate">
-                <Cpu size={16} className="text-fuchsia-400 shrink-0" />
-                {!collapsed && <span className="truncate">IA Qwen (2.5 / Max)</span>}
+                <BrandIcon name="qwen" size={17} />
+                {!collapsed && <span className="truncate">Qwen</span>}
               </div>
               <div className={`w-2 h-2 rounded-full ${getStatusColor(getIntegration('qwen')?.status || 'connected')}`} />
             </button>
@@ -384,28 +351,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => onNavigate('prompt_library')}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
                 currentActive === 'prompt_library' 
-                  ? 'bg-blue-600 text-white' 
+                  ? 'bg-blue-600 text-white font-bold shadow' 
                   : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
               }`}
               id="nav-prompts"
-              title="Prompt Library"
+              title={t.promptLibrary}
             >
               <Library size={16} className="shrink-0 text-indigo-400" />
-              {!collapsed && <span className="truncate">Prompt Library</span>}
+              {!collapsed && <span className="truncate">{t.promptLibrary}</span>}
             </button>
 
             <button
               onClick={() => onNavigate('files')}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
                 currentActive === 'files' 
-                  ? 'bg-blue-600 text-white' 
+                  ? 'bg-blue-600 text-white font-bold shadow' 
                   : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
               }`}
               id="nav-files"
-              title="Files & Attachments"
+              title={t.filesMedia}
             >
               <FileText size={16} className="shrink-0 text-emerald-400" />
-              {!collapsed && <span className="truncate">Files & Attachments</span>}
+              {!collapsed && <span className="truncate">{t.filesMedia}</span>}
             </button>
 
             {/* User Management & Password Settings (RBAC) */}
@@ -413,111 +380,122 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => onNavigate('users')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
                 currentActive === 'users' 
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' 
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30 font-bold' 
                   : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
               }`}
               id="nav-users-management"
-              title="Manajemen User & Password"
+              title={t.userManagement}
             >
               <div className="flex items-center gap-3 truncate">
                 <Users size={16} className="shrink-0 text-amber-400" />
-                {!collapsed && <span className="truncate">Manajemen User (RBAC)</span>}
+                {!collapsed && <span className="truncate">{t.userManagement}</span>}
               </div>
-              {!collapsed && (userRole === 'user' || userRole === 'guest') && (
-                <Lock size={12} className="text-slate-500 shrink-0" />
-              )}
             </button>
 
             <button
               onClick={() => onNavigate('integrations')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
                 currentActive === 'integrations' 
-                  ? 'bg-blue-600 text-white' 
+                  ? 'bg-blue-600 text-white font-bold shadow' 
                   : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
               }`}
               id="nav-integrations"
-              title="Integrations Hub"
+              title={t.manageIntegrations}
             >
               <div className="flex items-center gap-3 truncate">
                 <Activity size={16} className="shrink-0 text-sky-400" />
                 {!collapsed && <span className="truncate">Integrations Hub</span>}
               </div>
-              {!collapsed && (userRole === 'user' || userRole === 'guest') && (
-                <span className="text-[9px] bg-slate-800 text-slate-400 px-1 py-0.2 rounded font-mono">View Only</span>
-              )}
             </button>
 
             <button
               onClick={() => onNavigate('security')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
                 currentActive === 'security' 
-                  ? 'bg-blue-600 text-white' 
+                  ? 'bg-blue-600 text-white font-bold shadow' 
                   : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
               }`}
               id="nav-security"
-              title="Security & Logs"
+              title={t.securityLogs}
             >
               <div className="flex items-center gap-3 truncate">
                 <Shield size={16} className="shrink-0 text-rose-400" />
-                {!collapsed && <span className="truncate">Security & Logs</span>}
+                {!collapsed && <span className="truncate">{t.securityLogs}</span>}
               </div>
-              {!collapsed && (userRole === 'user' || userRole === 'guest') && (
-                <Lock size={12} className="text-slate-500 shrink-0" />
-              )}
             </button>
 
             <button
               onClick={() => onNavigate('settings')}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
                 currentActive === 'settings' 
-                  ? 'bg-blue-600 text-white' 
+                  ? 'bg-blue-600 text-white font-bold shadow' 
                   : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
               }`}
               id="nav-settings"
-              title="Settings"
+              title={t.settings}
             >
               <Settings size={16} className="shrink-0 text-slate-400" />
-              {!collapsed && <span className="truncate">Settings</span>}
+              {!collapsed && <span className="truncate">{t.settings}</span>}
             </button>
           </div>
         </div>
 
       </div>
 
-      {/* User Footer with Live Current User Display */}
-      <div className="p-3 border-t border-slate-800/80 bg-slate-950/80">
-        <div 
-          onClick={() => onNavigate('users')}
-          className="flex items-center gap-3 p-2 rounded-xl bg-slate-900/60 border border-slate-800/60 hover:bg-slate-900 hover:border-slate-700 cursor-pointer transition-all"
-          title="Klik untuk membuka Manajemen User & Kredensial"
-          id="btn-sidebar-user-profile"
-        >
-          {currentUser?.avatar ? (
-            <img
-              src={currentUser.avatar}
-              alt={currentUser.name}
-              className="w-8 h-8 rounded-lg object-cover border border-slate-700 shrink-0"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-purple-600 flex items-center justify-center font-bold text-white text-xs shrink-0 shadow-md">
-              {(currentUser?.name || 'Super Admin').split(' ').map(n => n[0]).join('').slice(0, 2)}
-            </div>
-          )}
-          {!collapsed && (
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-white truncate leading-tight">
-                {currentUser?.name || 'Wahyu Ilahi'}
-              </p>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <span className={`w-1.5 h-1.5 rounded-full ${userRole === 'super_admin' ? 'bg-rose-400' : userRole === 'admin' ? 'bg-purple-400' : userRole === 'user' ? 'bg-blue-400' : 'bg-amber-400'}`} />
-                <span className={`text-[10px] font-bold ${roleMeta.badgeText} truncate`}>
-                  {roleMeta.label}
-                </span>
+      {/* User Footer with Live Current User Display & Logout Button */}
+      <div className="p-3 border-t border-slate-800/80 bg-slate-950/80 space-y-2">
+        <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-900/60 border border-slate-800/60 hover:bg-slate-900 hover:border-slate-700 transition-all">
+          <div 
+            onClick={() => onNavigate('users')}
+            className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer"
+            title="Buka Manajemen User"
+          >
+            {currentUser?.avatar ? (
+              <img
+                src={currentUser.avatar}
+                alt={currentUser.name}
+                className="w-8 h-8 rounded-lg object-cover border border-slate-700 shrink-0"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-purple-600 flex items-center justify-center font-bold text-white text-xs shrink-0 shadow-md">
+                {(currentUser?.name || 'Super Admin').split(' ').map(n => n[0]).join('').slice(0, 2)}
               </div>
-            </div>
+            )}
+            {!collapsed && (
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold text-white truncate leading-tight">
+                  {currentUser?.name || 'Wahyu Ilahi'}
+                </p>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <span className={`w-1.5 h-1.5 rounded-full ${userRole === 'super_admin' ? 'bg-rose-400' : userRole === 'admin' ? 'bg-purple-400' : userRole === 'user' ? 'bg-blue-400' : 'bg-amber-400'}`} />
+                  <span className={`text-[10px] font-bold ${roleMeta.badgeText} truncate`}>
+                    {roleMeta.label}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Quick Log Out Action for Every User Level */}
+          {onLogout && (
+            <button
+              onClick={onLogout}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+              title={t.logout}
+              id="btn-sidebar-quick-logout"
+            >
+              <LogOut size={16} />
+            </button>
           )}
         </div>
+
+        {/* Copyright notice at bottom */}
+        {!collapsed && (
+          <div className="text-[10px] text-slate-500 text-center font-mono select-all px-1">
+            {t.copyright}
+          </div>
+        )}
       </div>
     </aside>
   );

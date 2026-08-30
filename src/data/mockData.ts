@@ -7,7 +7,7 @@ export const INITIAL_GMAIL_ACCOUNTS: ConnectedGmailAccount[] = [
     label: 'Wahyu Ilahi (Akun Utama / AI Gateway)',
     isDefault: true,
     authStatus: 'connected',
-    connectedServices: ['Google AI Studio (Gemini)', 'ChatGPT (OpenAI)', 'Claude (Anthropic)', 'IA Dola Assistant', 'IA Qwen 2.5', 'Gmail AI Summarizer & Sync'],
+    connectedServices: ['Google AI Studio (Gemini)', 'ChatGPT (OpenAI)', 'Claude (Anthropic)', 'Dola', 'Qwen', 'Gmail AI Summarizer & Sync'],
     lastSynced: 'Baru saja'
   },
   {
@@ -159,7 +159,7 @@ export const INITIAL_INTEGRATIONS: IntegrationAccount[] = [
   },
   {
     id: 'dola',
-    name: 'IA Dola (Smart Assistant)',
+    name: 'Dola',
     category: 'ai',
     platformType: 'dola',
     accountLabel: 'Dola AI Smart Calendar & Operations Bot',
@@ -178,7 +178,7 @@ export const INITIAL_INTEGRATIONS: IntegrationAccount[] = [
   },
   {
     id: 'qwen',
-    name: 'IA Qwen (Qwen 2.5 / Max)',
+    name: 'Qwen',
     category: 'ai',
     platformType: 'qwen',
     accountLabel: 'Alibaba Cloud DashScope (Qwen-Max)',
@@ -399,7 +399,7 @@ export const INITIAL_CONVERSATIONS_BY_USER: Record<string, Conversation[]> = {
       contactNumberOrHandle: '@omnidesk_demo_bot',
       platform: 'telegram',
       platformType: 'telegram',
-      lastMessage: 'Ketik pesan untuk menguji integrasi Telegram Bot secara aman di ruang privat ini.',
+      lastMessage: 'Ketik pesan untuk menguji integrasi Telegram secara aman di ruang privat ini.',
       lastMessageTimestamp: '09:00 AM',
       unreadCount: 0,
       priority: 'low',
@@ -664,7 +664,7 @@ export const INITIAL_MESSAGES_BY_USER: Record<string, Record<string, ChatMessage
         conversationId: 'conv_guest_2',
         userId: 'usr_guest_1',
         sender: 'them',
-        text: 'Ketik pesan untuk menguji integrasi Telegram Bot secara aman di ruang privat ini.',
+        text: 'Ketik pesan untuk menguji integrasi Telegram secara aman di ruang privat ini.',
         timestamp: '09:00 AM',
         status: 'read',
         platform: 'telegram'
@@ -965,7 +965,7 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
   {
     id: 'notif_2',
     title: 'Document PO Received',
-    message: 'Siska Putri uploaded Draft_Kontrak_MoU_OmniDesk_Berau.pdf via Telegram Bot.',
+    message: 'Siska Putri uploaded Draft_Kontrak_MoU_OmniDesk_Berau.pdf via Telegram.',
     type: 'success',
     timestamp: '09:30 AM',
     read: false,

@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import { 
-  MessageCircle, Send, Globe, Bot, Zap, Sparkles, 
   Plus, Settings2, ShieldCheck, AlertCircle, RefreshCw, 
-  QrCode, Key, Lock, CheckCircle2, X, ExternalLink,
-  Calendar, Cpu
+  QrCode, Key, Lock, CheckCircle2, X, ExternalLink, Sparkles
 } from 'lucide-react';
 import { IntegrationAccount, PlatformId } from '../types';
+import { BrandIcon } from '../components/common/BrandIcon';
 
 interface IntegrationsPageProps {
   integrations: IntegrationAccount[];
@@ -30,16 +29,7 @@ export const IntegrationsPage: React.FC<IntegrationsPageProps> = ({
   };
 
   const getPlatformIcon = (iconType: string) => {
-    switch (iconType) {
-      case 'whatsapp': return <MessageCircle size={22} className="text-emerald-400" />;
-      case 'telegram': return <Send size={22} className="text-sky-400" />;
-      case 'messenger': return <Globe size={22} className="text-indigo-400" />;
-      case 'openai': return <Bot size={22} className="text-teal-400" />;
-      case 'anthropic': return <Zap size={22} className="text-amber-400" />;
-      case 'dola': return <Calendar size={22} className="text-violet-400" />;
-      case 'qwen': return <Cpu size={22} className="text-fuchsia-400" />;
-      default: return <Sparkles size={22} className="text-blue-400" />;
-    }
+    return <BrandIcon name={iconType} size={24} />;
   };
 
   const activeIntegration = (integrations || []).find(i => i && i.id === activeModalId);
@@ -105,7 +95,7 @@ export const IntegrationsPage: React.FC<IntegrationsPageProps> = ({
             Integrations & Channel Management
           </h1>
           <p className="text-xs text-slate-400">
-            Connect, configure, and monitor WhatsApp instances, Telegram Bot, Meta Messenger, OpenAI, Anthropic, and Google AI Studio.
+            Connect, configure, and monitor WhatsApp instances, Telegram, Meta Messenger, OpenAI, Anthropic, and Google AI Studio.
           </p>
         </div>
 
@@ -202,7 +192,7 @@ export const IntegrationsPage: React.FC<IntegrationsPageProps> = ({
           <h2 className="text-xs uppercase font-bold text-slate-400 tracking-wider">
             AI Service Providers ({integrations.filter(i => i.category === 'ai').length} Model Instances)
           </h2>
-          <span className="text-[10px] text-slate-500">OpenAI, Claude, Gemini, IA Dola, and IA Qwen</span>
+          <span className="text-[10px] text-slate-500">OpenAI, Claude, Gemini, Dola, and Qwen</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

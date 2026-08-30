@@ -142,7 +142,7 @@ export const ACCESS_MATRIX: AccessMatrixRow[] = [
   {
     module: 'Unified Inbox (Membaca Pesan)',
     category: 'Communication',
-    description: 'Melihat riwayat percakapan WhatsApp 1/2, Telegram Bot, dan Facebook Messenger',
+    description: 'Melihat riwayat percakapan WhatsApp 1/2, Telegram, dan Facebook Messenger',
     super_admin: true,
     admin: true,
     user: true,

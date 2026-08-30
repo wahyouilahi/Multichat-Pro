@@ -2,14 +2,18 @@ import React, { useState } from 'react';
 import { 
   Search, Filter, MoreVertical, Phone, Video, 
   Paperclip, Smile, Send, Check, CheckCheck, 
-  MessageCircle, Send as TelegramIcon, Globe,
-  Star, Pin, Reply, Trash2, Copy, FileText,
+  Star, Pin, Reply, Trash2, Copy, FileText, Image as ImageIcon,
   User, Tag, Plus, Sparkles, ChevronRight, Mic,
   Volume2, Download, AlertCircle, RefreshCw, MessageSquare,
   ShieldCheck, Lock, X, PlusCircle
 } from 'lucide-react';
 import { Conversation, ChatMessage, PlatformId, AppUser } from '../types';
 import { ROLE_METADATA } from '../utils/rbac';
+import { downloadFileBlob } from '../utils/downloadHelper';
+import { BrandIcon } from '../components/common/BrandIcon';
+import { WhatsAppChatWindow } from '../components/chat-windows/WhatsAppChatWindow';
+import { TelegramChatWindow } from '../components/chat-windows/TelegramChatWindow';
+import { MessengerChatWindow } from '../components/chat-windows/MessengerChatWindow';
 
 interface UnifiedInboxProps {
   conversations: Conversation[];
@@ -149,18 +153,14 @@ export const UnifiedInbox: React.FC<UnifiedInboxProps> = ({
   };
 
   const getPlatformIcon = (type: string, platformId?: string) => {
-    if (type === 'whatsapp') {
-      return <MessageCircle size={14} className={platformId === 'whatsapp_2' ? 'text-green-400' : 'text-emerald-400'} />;
-    }
-    if (type === 'telegram') return <TelegramIcon size={14} className="text-sky-400" />;
-    return <Globe size={14} className="text-indigo-400" />;
+    return <BrandIcon name={platformId || type} size={15} />;
   };
 
   const getPlatformLabel = (platform: PlatformId) => {
     switch (platform) {
       case 'whatsapp_1': return 'WhatsApp 1';
       case 'whatsapp_2': return 'WhatsApp 2';
-      case 'telegram': return 'Telegram Bot';
+      case 'telegram': return 'Telegram';
       case 'messenger': return 'FB Messenger';
       default: return platform;
     }
@@ -369,314 +369,59 @@ export const UnifiedInbox: React.FC<UnifiedInboxProps> = ({
       </div>
 
       {/* ---------------------------------------------------- */}
-      {/* 2. CENTER COLUMN: Active Chat Window & Composer */}
+      {/* 2. CENTER COLUMN: Authentic Platform Chat Window */}
       {/* ---------------------------------------------------- */}
       <div className="flex-1 flex flex-col min-w-0 bg-slate-950 relative">
         
         {selectedConversation ? (
           <>
-            {/* Chat Window Header */}
-            <div className="h-16 px-6 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md flex items-center justify-between z-10 shrink-0">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="relative shrink-0">
-                  <img 
-                    src={selectedConversation.contactAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'} 
-                    alt={selectedConversation.contactName} 
-                    className="w-10 h-10 rounded-full object-cover border border-slate-700"
-                  />
-                  <div className="absolute -bottom-1 -right-1 bg-slate-900 p-0.5 rounded-full">
-                    {getPlatformIcon(selectedConversation.platformType, selectedConversation.platform)}
-                  </div>
-                </div>
-
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-white truncate">
-                      {selectedConversation.contactName}
-                    </h3>
-                    <span className="text-[10px] bg-slate-800 text-slate-300 font-mono px-2 py-0.2 rounded-full">
-                      {getPlatformLabel(selectedConversation.platform)}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-emerald-400 font-medium flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    {selectedConversation.onlineStatus === 'online' ? 'Online di Gateway' : 'Terakhir aktif baru-baru ini'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 text-slate-400">
-                {/* AI Quick Response Trigger */}
-                <button
-                  onClick={handleApplyAiDraft}
-                  disabled={isAiDrafting}
-                  className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-600/30 to-blue-600/30 border border-purple-500/30 text-purple-300 hover:text-purple-200 text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all"
-                  title="Generate Smart Reply using Gemini & Claude"
-                  id="btn-inbox-ai-draft"
-                >
-                  <Sparkles size={14} className={isAiDrafting ? 'animate-spin' : ''} />
-                  <span className="hidden sm:inline">Draft dengan AI</span>
-                </button>
-
-                <button 
-                  onClick={() => onToggleStarConversation(selectedConversation.id)}
-                  className={`p-2 rounded-lg hover:bg-slate-800 transition-colors ${
-                    selectedConversation.isStarred ? 'text-yellow-400' : 'text-slate-400 hover:text-white'
-                  }`}
-                  title="Tandai Berbintang"
-                >
-                  <Star size={16} fill={selectedConversation.isStarred ? 'currentColor' : 'none'} />
-                </button>
-
-                <button 
-                  onClick={handleDeleteActiveChat}
-                  className="p-2 rounded-lg hover:bg-rose-500/20 hover:text-rose-400 text-slate-400 transition-colors"
-                  title="Hapus Percakapan"
-                >
-                  <Trash2 size={16} />
-                </button>
-
-                <button 
-                  onClick={() => setShowRightDossier(!showRightDossier)}
-                  className={`p-2 rounded-lg hover:bg-slate-800 transition-colors ${
-                    showRightDossier ? 'text-blue-400 bg-slate-900' : 'text-slate-400 hover:text-white'
-                  }`}
-                  title="Detail Kontak"
-                >
-                  <User size={16} />
-                </button>
-              </div>
-            </div>
-
-            {/* Message Stream Area */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-slate-950/90 scrollbar-thin scrollbar-thumb-slate-800">
-              
-              {/* Channel Gateway Notification Banner */}
-              <div className="flex justify-center">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/80 border border-slate-800 text-[11px] text-slate-400 shadow-sm">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span>Terhubung via {getPlatformLabel(selectedConversation.platform)} • Terisolasi Khusus untuk @{currentUser?.username || 'user'}</span>
-                </div>
-              </div>
-
-              {messages.map((msg) => {
-                const isMe = msg.sender === 'me';
-                return (
-                  <div 
-                    key={msg.id} 
-                    className={`flex ${isMe ? 'justify-end' : 'justify-start'} group`}
-                    id={`msg-bubble-${msg.id}`}
-                  >
-                    <div className={`max-w-[85%] sm:max-w-[70%] rounded-2xl p-4 text-xs shadow-md relative transition-all ${
-                      isMe 
-                        ? 'bg-blue-600 text-white rounded-tr-none' 
-                        : 'bg-slate-900 text-slate-200 border border-slate-800 rounded-tl-none'
-                    }`}>
-                      
-                      {/* Reply Quote Header if any */}
-                      {msg.replyTo && (
-                        <div className="mb-2 p-2 rounded-lg bg-black/20 border-l-2 border-white/60 text-[11px]">
-                          <span className="font-bold opacity-80 block">{msg.replyTo.senderName}</span>
-                          <span className="opacity-70 line-clamp-1">{msg.replyTo.text}</span>
-                        </div>
-                      )}
-
-                      {/* Message Text */}
-                      <p className="leading-relaxed whitespace-pre-wrap">{msg.text}</p>
-
-                      {/* Attachments if any */}
-                      {msg.attachments && msg.attachments.length > 0 && (
-                        <div className="mt-3 space-y-2">
-                          {msg.attachments.map((att) => (
-                            <div 
-                              key={att.id}
-                              className="flex items-center gap-3 p-2.5 rounded-xl bg-slate-950/40 border border-white/10"
-                            >
-                              <div className="p-2 bg-blue-500/20 text-blue-300 rounded-lg">
-                                <FileText size={16} />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p className="font-semibold text-[11px] truncate">{att.name}</p>
-                                <span className="text-[10px] opacity-70">{att.size || 'Lampiran'}</span>
-                              </div>
-                              <button 
-                                onClick={() => triggerToast(`Mengunduh dokumen ${att.name}...`)}
-                                className="p-1.5 hover:bg-white/10 rounded-lg text-slate-300"
-                                title="Unduh Dokumen"
-                              >
-                                <Download size={14} />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Message Footer Meta (Time & Receipt Status) */}
-                      <div className={`text-[10px] mt-1.5 flex items-center justify-end gap-1 ${
-                        isMe ? 'text-blue-200' : 'text-slate-400'
-                      }`}>
-                        <span>{msg.timestamp}</span>
-                        {isMe && (
-                          <span>
-                            {msg.status === 'read' ? <CheckCheck size={14} className="text-cyan-300" /> : <Check size={14} />}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Message Action Menu on Hover */}
-                      <div className="absolute -top-3 right-2 hidden group-hover:flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-0.5 shadow-xl text-slate-300">
-                        <button 
-                          onClick={() => setReplyingTo(msg)}
-                          className="p-1 hover:text-white"
-                          title="Balas"
-                        >
-                          <Reply size={12} />
-                        </button>
-                        <button 
-                          onClick={() => handleCopyMessage(msg.text)}
-                          className="p-1 hover:text-white"
-                          title="Salin Pesan"
-                        >
-                          <Copy size={12} />
-                        </button>
-                      </div>
-
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Reply Quote Preview */}
-            {replyingTo && (
-              <div className="px-6 py-2 bg-slate-900 border-t border-slate-800 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Reply size={14} className="text-blue-400 shrink-0" />
-                  <div className="min-w-0">
-                    <span className="text-blue-400 font-bold block truncate">
-                      Membalas ke {replyingTo.sender === 'me' ? 'Anda' : selectedConversation.contactName}
-                    </span>
-                    <span className="text-slate-400 text-[11px] truncate block">
-                      {replyingTo.text}
-                    </span>
-                  </div>
-                </div>
-                <button 
-                  onClick={() => setReplyingTo(null)}
-                  className="text-slate-400 hover:text-white text-xs px-2 cursor-pointer"
-                >
-                  ✕
-                </button>
-              </div>
+            {selectedConversation.platformType === 'whatsapp' && (
+              <WhatsAppChatWindow
+                conversation={selectedConversation}
+                messages={messages}
+                currentUser={currentUser}
+                onSendMessage={onSendMessage}
+                onToggleStar={onToggleStarConversation}
+                onDeleteChat={handleDeleteActiveChat}
+                onToggleDossier={() => setShowRightDossier(!showRightDossier)}
+                showDossier={showRightDossier}
+                onDraftWithAI={onDraftWithAI}
+                isAiDrafting={isAiDrafting}
+                onShowToast={triggerToast}
+              />
             )}
 
-            {/* Message Input Composer */}
-            <div className="p-4 bg-slate-950/90 border-t border-slate-800/80 shrink-0">
-              <form onSubmit={handleSend} className="space-y-2">
-                <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 focus-within:border-blue-500/80 rounded-2xl px-3 py-2 transition-all shadow-inner relative">
-                  
-                  {/* Emoji Trigger */}
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-                      className="p-1.5 text-slate-400 hover:text-white transition-colors"
-                      title="Emojis"
-                    >
-                      <Smile size={18} />
-                    </button>
+            {selectedConversation.platformType === 'telegram' && (
+              <TelegramChatWindow
+                conversation={selectedConversation}
+                messages={messages}
+                currentUser={currentUser}
+                onSendMessage={onSendMessage}
+                onToggleStar={onToggleStarConversation}
+                onDeleteChat={handleDeleteActiveChat}
+                onToggleDossier={() => setShowRightDossier(!showRightDossier)}
+                showDossier={showRightDossier}
+                onDraftWithAI={onDraftWithAI}
+                isAiDrafting={isAiDrafting}
+                onShowToast={triggerToast}
+              />
+            )}
 
-                    {showEmojiPicker && (
-                      <div className="absolute bottom-10 left-0 bg-slate-900 border border-slate-800 rounded-2xl p-3 shadow-2xl z-50 flex gap-2 flex-wrap w-60 animate-in fade-in">
-                        {['👍', '🙏', '✅', '🔥', '👋', '😊', '⚡', '📊', '🤝', '💯'].map((emoji) => (
-                          <button
-                            key={emoji}
-                            type="button"
-                            onClick={() => {
-                              setInputText(prev => prev + emoji);
-                              setShowEmojiPicker(false);
-                            }}
-                            className="text-lg hover:scale-125 transition-transform p-1"
-                          >
-                            {emoji}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Attachment Trigger */}
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setShowAttachMenu(!showAttachMenu)}
-                      className="p-1.5 text-slate-400 hover:text-white transition-colors"
-                      title="Tambah Lampiran"
-                    >
-                      <Paperclip size={18} />
-                    </button>
-
-                    {showAttachMenu && (
-                      <div className="absolute bottom-10 left-0 bg-slate-900 border border-slate-800 rounded-2xl p-2 shadow-2xl z-50 w-48 space-y-1 animate-in fade-in">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            triggerToast('Simulasi Dokumen PDF dilampirkan');
-                            setShowAttachMenu(false);
-                          }}
-                          className="w-full text-left px-3 py-2 rounded-xl text-xs text-slate-300 hover:bg-slate-800 flex items-center gap-2"
-                        >
-                          <FileText size={14} className="text-blue-400" />
-                          <span>Dokumen PDF/Word</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            triggerToast('Simulasi Gambar/Foto dilampirkan');
-                            setShowAttachMenu(false);
-                          }}
-                          className="w-full text-left px-3 py-2 rounded-xl text-xs text-slate-300 hover:bg-slate-800 flex items-center gap-2"
-                        >
-                          <Globe size={14} className="text-emerald-400" />
-                          <span>Foto & Media</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Text Input */}
-                  <input
-                    type="text"
-                    value={inputText}
-                    onChange={(e) => setInputText(e.target.value)}
-                    placeholder={`Ketik balasan untuk ${selectedConversation.contactName} (${getPlatformLabel(selectedConversation.platform)})...`}
-                    className="flex-1 bg-transparent border-none text-xs text-white placeholder-slate-400 focus:outline-none px-2"
-                    id="input-inbox-reply"
-                  />
-
-                  {/* Mic Voice simulator */}
-                  <button
-                    type="button"
-                    onClick={() => triggerToast('Fitur Voice Note Audio Simulator Aktif')}
-                    className="p-1.5 text-slate-400 hover:text-white transition-colors"
-                    title="Voice Memo"
-                  >
-                    <Mic size={18} />
-                  </button>
-
-                  {/* Send Button */}
-                  <button
-                    type="submit"
-                    disabled={!inputText.trim()}
-                    className="p-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white transition-all shadow-md cursor-pointer"
-                    id="btn-send-message"
-                    title="Kirim Pesan"
-                  >
-                    <Send size={16} />
-                  </button>
-                </div>
-              </form>
-            </div>
+            {selectedConversation.platformType === 'messenger' && (
+              <MessengerChatWindow
+                conversation={selectedConversation}
+                messages={messages}
+                currentUser={currentUser}
+                onSendMessage={onSendMessage}
+                onToggleStar={onToggleStarConversation}
+                onDeleteChat={handleDeleteActiveChat}
+                onToggleDossier={() => setShowRightDossier(!showRightDossier)}
+                showDossier={showRightDossier}
+                onDraftWithAI={onDraftWithAI}
+                isAiDrafting={isAiDrafting}
+                onShowToast={triggerToast}
+              />
+            )}
           </>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4">
@@ -865,7 +610,7 @@ export const UnifiedInbox: React.FC<UnifiedInboxProps> = ({
                   >
                     <option value="whatsapp_1">WhatsApp 1</option>
                     <option value="whatsapp_2">WhatsApp 2</option>
-                    <option value="telegram">Telegram Bot</option>
+                    <option value="telegram">Telegram</option>
                     <option value="messenger">FB Messenger</option>
                   </select>
                 </div>
