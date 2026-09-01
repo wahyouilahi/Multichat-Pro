@@ -57,7 +57,7 @@ export interface AICompareResponse {
 }
 
 const PROVIDER_NAMES: Record<string, { name: string; defaultModel: string }> = {
-  aistudio: { name: 'Google AI Studio', defaultModel: 'gemini-3.7-flash' },
+  aistudio: { name: 'Google AI Studio', defaultModel: 'gemini-2.5-flash' },
   chatgpt: { name: 'ChatGPT', defaultModel: 'gpt-4o' },
   claude: { name: 'Claude AI', defaultModel: 'claude-sonnet-4-6' },
   dola: { name: 'Dola', defaultModel: 'dola-assistant-v2' },
@@ -101,11 +101,21 @@ export async function executeAIChat(options: AIChatOptions): Promise<AIChatRespo
     window.clearTimeout(timeout);
   }
 
+  const contentType = response.headers.get('content-type') || '';
   let data: any = null;
   try {
-    data = await response.json();
-  } catch {
-    // Keep the original HTTP status as the useful error.
+    if (contentType.includes('application/json')) data = await response.json();
+    else {
+      const raw = await response.text();
+      if (raw.trim().startsWith('<!doctype') || raw.trim().startsWith('<html')) {
+        throw new Error('Endpoint /api/ai/chat tidak ditemukan di server deployment. Pastikan Vercel Functions/server backend ikut ter-deploy.');
+      }
+      throw new Error(raw.slice(0, 240) || `Server mengembalikan HTTP ${response.status} tanpa JSON.`);
+    }
+  } catch (parseError: any) {
+    if (parseError?.message?.includes('Endpoint /api/ai/chat')) throw parseError;
+    if (!response.ok) throw new Error(`AI gateway gagal (HTTP ${response.status}).`);
+    throw new Error(`AI gateway mengembalikan respons yang tidak valid (HTTP ${response.status}).`);
   }
 
   if (!response.ok || !data?.success) {

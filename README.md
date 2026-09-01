@@ -58,3 +58,18 @@ templates into normal chat responses.
 - Each provider has isolated thread history: Google AI Studio, ChatGPT, Claude, Dola, and Qwen.
 - Provider portal mock screens delegate chat prompts to the canonical AI Workspace; they no longer fabricate fallback answers.
 - AI Compare displays provider errors instead of inventing placeholder responses.
+
+### Vercel deployment
+
+The AI endpoints are implemented as real Vercel Functions under `api/ai/chat.ts` and `api/ai/compare.ts`. The previous configuration referenced these functions without actually creating them; that caused `/api/ai/chat` to fall through to the SPA with HTTP 200 and made the UI report `gagal merespons (HTTP 200)`.
+
+Set these environment variables in the deployment project (not in source code):
+- `GEMINI_API_KEY`
+- `OPENAI_API_KEY` (or `OPENAI_API_KEY_1`)
+- `ANTHROPIC_API_KEY` (or `CLAUDE_API_KEY_1`)
+- `QWEN_API_KEY` / `DASHSCOPE_API_KEY`
+- `DOLA_API_URL` + `DOLA_API_KEY` only for an authorized Dola gateway
+
+### Deployment checklist
+
+After importing this version, configure secrets in the deployment environment. At minimum, set `GEMINI_API_KEY` for Google AI Studio. ChatGPT, Claude, and Qwen require their own provider credentials; Dola requires an authorized API/gateway because there is no generic public Dola API wired into this project.
