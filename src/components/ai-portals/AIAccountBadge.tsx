@@ -10,7 +10,7 @@ interface AIAccountBadgeProps {
   accounts?: ConnectedGmailAccount[];
   onSelectAccount?: (email: string) => void;
   onOpenAddModal?: () => void;
-  variant?: 'dola' | 'aistudio' | 'chatgpt' | 'claude' | 'qwen' | 'default';
+  variant?: string;
   serviceName?: string;
   className?: string;
 }

@@ -18,6 +18,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       success: true, provider, providerName: meta.name, model: selectedModel,
       message: text, reply: text, text, response: text,
       durationMs: Date.now() - startTime,
+      isFallback: result.isFallback || false,
+      fallbackNote: result.fallbackNote || undefined,
       tokenUsage: {
         promptTokens: usage.input_tokens || usage.prompt_tokens || estimateTokens(prompt),
         completionTokens: usage.output_tokens || usage.completion_tokens || estimateTokens(text),

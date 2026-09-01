@@ -659,11 +659,6 @@ export default function App() {
           {currentView === 'ai_compare' && (
             <AIComparePage
               initialPrompt={comparePrompt}
-              activeGmailEmail={activeGmailEmail}
-              gmailAccounts={gmailAccounts}
-              onSelectGmailAccount={handleSelectGmailAccount}
-              onAddGmailAccount={handleAddGmailAccount}
-              onRemoveGmailAccount={handleRemoveGmailAccount}
               onSendToInbox={(text) => {
                 if (conversations[0]) {
                   handleSendMessage(conversations[0].id, text, conversations[0].platform);
@@ -734,11 +729,6 @@ export default function App() {
               integrations={integrations}
               onToggleConnection={handleToggleConnection}
               onUpdateIntegrationDetails={handleUpdateIntegrationDetails}
-              activeGmailEmail={activeGmailEmail}
-              gmailAccounts={gmailAccounts}
-              onSelectGmailAccount={handleSelectGmailAccount}
-              onAddGmailAccount={handleAddGmailAccount}
-              onRemoveGmailAccount={handleRemoveGmailAccount}
             />
           )}
 

@@ -147,6 +147,8 @@ export interface AIMessage {
   };
   durationMs?: number;
   isError?: boolean;
+  isFallback?: boolean;
+  fallbackNote?: string;
 }
 
 export interface AIThread {
@@ -171,6 +173,8 @@ export interface AICompareResult {
   tokens?: number;
   isFavorite?: boolean;
   isChosenFinal?: boolean;
+  isFallback?: boolean;
+  fallbackNote?: string;
   error?: string;
 }
 

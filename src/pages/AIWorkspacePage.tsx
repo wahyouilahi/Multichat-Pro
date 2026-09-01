@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { 
-  Send, RefreshCw, 
+  Send, RefreshCw, Sparkles,
   Copy, Plus, Trash2, Settings2, Sliders, 
   Clock, Hash, Share2, Library, ChevronDown,
   Check, MessageSquare, AlertCircle, ArrowUpRight,
@@ -271,7 +271,9 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
         provider: activeProvider,
         model: resData.model || model,
         tokenUsage: resData.tokenUsage || { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
-        durationMs: resData.durationMs || 0
+        durationMs: resData.durationMs || 0,
+        isFallback: resData.isFallback,
+        fallbackNote: resData.fallbackNote
       };
 
       saveThread({
@@ -536,8 +538,8 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
                       <p className="text-[9px] text-slate-400 truncate font-mono">@{currentUser.username}</p>
                     </div>
                   </div>
-                  <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${ROLE_METADATA[currentUser.role].badgeClass}`}>
-                    {ROLE_METADATA[currentUser.role].label}
+                  <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${ROLE_METADATA[currentUser.role]?.badgeBg || 'bg-blue-500/20'} ${ROLE_METADATA[currentUser.role]?.badgeText || 'text-blue-300'}`}>
+                    {ROLE_METADATA[currentUser.role]?.label || currentUser.role}
                   </span>
                 </div>
               )}
@@ -686,8 +688,16 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
                           <div className={`p-4 rounded-2xl text-xs leading-relaxed ${
                             isUser 
                               ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
+                              : msg.isError
+                              ? 'bg-rose-950/40 border border-rose-800/80 text-rose-200 shadow-xl'
                               : 'bg-slate-900/90 border border-slate-800 text-slate-200 shadow-xl'
                           }`}>
+                            {!isUser && msg.isFallback && msg.fallbackNote && (
+                              <div className="mb-2.5 px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[10px] text-amber-300 flex items-center gap-1.5 font-medium">
+                                <Sparkles size={12} className="shrink-0 text-amber-400" />
+                                <span>{msg.fallbackNote}</span>
+                              </div>
+                            )}
                             <div className="whitespace-pre-wrap font-sans select-text">
                               {msg.content}
                             </div>

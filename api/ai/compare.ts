@@ -12,7 +12,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const meta = providerMeta(providerId);
       try {
         const result = await callProvider(providerId, prompt.trim(), meta.model, systemPrompt, 0.7, []);
-        return { provider: providerId, providerName: meta.name, model: meta.model, status: 'success', text: result.text, response: result.text, reply: result.text, message: result.text, durationMs: Date.now() - started, tokens: estimateTokens(prompt + result.text) };
+        return {
+          provider: providerId,
+          providerName: meta.name,
+          model: meta.model,
+          status: 'success',
+          text: result.text,
+          response: result.text,
+          reply: result.text,
+          message: result.text,
+          durationMs: Date.now() - started,
+          tokens: estimateTokens(prompt + result.text),
+          isFallback: result.isFallback || false,
+          fallbackNote: result.fallbackNote || undefined
+        };
       } catch (error: any) {
         return { provider: providerId, providerName: meta.name, model: meta.model, status: 'error', text: '', response: '', reply: '', message: '', error: error?.message || 'Provider gagal merespons.', durationMs: Date.now() - started, tokens: 0 };
       }

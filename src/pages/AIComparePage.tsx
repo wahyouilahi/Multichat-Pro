@@ -366,8 +366,16 @@ export const AIComparePage: React.FC<AIComparePageProps> = ({
                         ⚠️ {res.error || 'Provider gagal merespons.'}
                       </div>
                     ) : (
-                      <div className="whitespace-pre-wrap">
-                        {res.text}
+                      <div>
+                        {res.isFallback && res.fallbackNote && (
+                          <div className="mb-3 px-2.5 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[10px] text-amber-300 flex items-center gap-1.5">
+                            <Sparkles size={12} className="shrink-0 text-amber-400" />
+                            <span>{res.fallbackNote}</span>
+                          </div>
+                        )}
+                        <div className="whitespace-pre-wrap">
+                          {res.text}
+                        </div>
                       </div>
                     )}
                   </div>

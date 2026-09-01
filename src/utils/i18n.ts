@@ -22,6 +22,7 @@ export const TRANSLATIONS = {
     logout: 'Keluar / Log Out',
     logoutConfirm: 'Apakah Anda yakin ingin keluar dari sesi MultiChat Pro?',
     language: 'Bahasa',
+    theme: 'Tema / Mode Tampilan',
     
     // Sidebar
     dashboard: 'Dashboard Utama',
@@ -81,6 +82,7 @@ export const TRANSLATIONS = {
     logout: 'Log Out',
     logoutConfirm: 'Are you sure you want to log out of MultiChat Pro?',
     language: 'Language',
+    theme: 'Theme / Appearance Mode',
 
     // Sidebar
     dashboard: 'Main Dashboard',

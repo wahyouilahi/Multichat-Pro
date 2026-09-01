@@ -1,7 +1,10 @@
 {
-  "name": "MultiChat Pro",
-  "description": "All Chats, In One - Communication & Multi-AI Workspace for WhatsApp, Telegram, Messenger, ChatGPT, Claude, and Google AI Studio",
-  "requestFramePermissions": ["camera"],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "name": "Copy of MultiChat Pro",
+  "description": "All Chats, In One - Communication \u0026 Multi-AI Workspace for WhatsApp, Telegram, Messenger, ChatGPT, Claude, and Google AI Studio",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
-

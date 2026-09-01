@@ -230,8 +230,8 @@ export const UnifiedInbox: React.FC<UnifiedInboxProps> = ({
               <div className="min-w-0">
                 <p className="text-[11px] font-bold text-slate-200 truncate flex items-center gap-1.5">
                   <span>{currentUser.name}</span>
-                  <span className={`text-[9px] px-1.5 py-0.2 rounded font-bold ${ROLE_METADATA[currentUser.role].badgeClass}`}>
-                    {ROLE_METADATA[currentUser.role].label}
+                  <span className={`text-[9px] px-1.5 py-0.2 rounded font-bold border ${ROLE_METADATA[currentUser.role]?.badgeBg || 'bg-blue-500/20'} ${ROLE_METADATA[currentUser.role]?.badgeText || 'text-blue-300'} ${ROLE_METADATA[currentUser.role]?.badgeBorder || 'border-blue-500/30'}`}>
+                    {ROLE_METADATA[currentUser.role]?.label || currentUser.role}
                   </span>
                 </p>
                 <p className="text-[9px] text-slate-400 flex items-center gap-1 truncate">

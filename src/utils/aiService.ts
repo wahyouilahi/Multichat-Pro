@@ -29,6 +29,8 @@ export interface AIChatResponse {
   reply: string;
   text: string;
   durationMs: number;
+  isFallback?: boolean;
+  fallbackNote?: string;
   tokenUsage: {
     promptTokens: number;
     completionTokens: number;
@@ -46,6 +48,8 @@ export interface AICompareItem {
   response: string;
   durationMs: number;
   tokens: number;
+  isFallback?: boolean;
+  fallbackNote?: string;
   error?: string;
 }
 
@@ -149,6 +153,8 @@ export async function executeAIChat(options: AIChatOptions): Promise<AIChatRespo
     reply: text,
     text,
     durationMs: data.durationMs || 0,
+    isFallback: data.isFallback || false,
+    fallbackNote: data.fallbackNote,
     tokenUsage: data.tokenUsage || {
       promptTokens: 0,
       completionTokens: 0,
@@ -192,6 +198,8 @@ export async function executeAICompare(
       response: text,
       durationMs: r.durationMs || 0,
       tokens: r.tokens || 0,
+      isFallback: r.isFallback,
+      fallbackNote: r.fallbackNote,
       error: r.error
     };
   });

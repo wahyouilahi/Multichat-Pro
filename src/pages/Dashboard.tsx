@@ -67,8 +67,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 Selamat Datang, {currentUser?.name || 'Wahyu Ilahi'}
               </h1>
               {currentUser && (
-                <span className={`text-xs px-2.5 py-1 rounded-lg font-extrabold shadow-sm ${ROLE_METADATA[currentUser.role].badgeClass}`}>
-                  {ROLE_METADATA[currentUser.role].label}
+                <span className={`text-xs px-2.5 py-1 rounded-lg font-extrabold shadow-sm border ${ROLE_METADATA[currentUser.role]?.badgeBg || 'bg-blue-500/20'} ${ROLE_METADATA[currentUser.role]?.badgeText || 'text-blue-300'} ${ROLE_METADATA[currentUser.role]?.badgeBorder || 'border-blue-500/30'}`}>
+                  {ROLE_METADATA[currentUser.role]?.label || currentUser.role}
                 </span>
               )}
             </div>

@@ -88,6 +88,8 @@ app.post('/api/ai/chat', async (req, res) => {
       text,
       response: text,
       durationMs: Date.now() - startTime,
+      isFallback: result.isFallback || false,
+      fallbackNote: result.fallbackNote || undefined,
       tokenUsage: {
         promptTokens: usage.input_tokens || usage.prompt_tokens || estimateTokens(prompt),
         completionTokens: usage.output_tokens || usage.completion_tokens || estimateTokens(text),
@@ -155,7 +157,9 @@ app.post('/api/ai/compare', async (req, res) => {
             reply: text,
             message: text,
             durationMs: Date.now() - startTime,
-            tokens: estimateTokens(prompt + text)
+            tokens: estimateTokens(prompt + text),
+            isFallback: result.isFallback || false,
+            fallbackNote: result.fallbackNote || undefined
           };
         } catch (error: any) {
           return {
