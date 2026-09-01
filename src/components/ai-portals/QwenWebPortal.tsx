@@ -7,7 +7,6 @@ import {
 } from 'lucide-react';
 import { BrandIcon } from '../common/BrandIcon';
 import { ConnectedGmailAccount } from '../../types';
-import { executeAIChat } from '../../utils/aiService';
 
 interface QwenWebPortalProps {
   onOpenExternal?: () => void;
@@ -36,13 +35,7 @@ export const QwenWebPortal: React.FC<QwenWebPortalProps> = ({
   const [model, setModel] = useState<'qwen-2.5-max' | 'qwen-2.5-coder-32b' | 'qwen-2.5-72b'>('qwen-2.5-max');
   const [promptInput, setPromptInput] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
-  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; text: string; timestamp?: string }>>([
-    {
-      role: 'assistant',
-      text: 'Halo! Saya Qwen 2.5 dari Alibaba Cloud. Saya memiliki keunggulan mendalam dalam penalaran matematika, coding berskala besar (Qwen 2.5 Coder), serta analisis sistem teknis dan telemetri.',
-      timestamp: '10:00'
-    }
-  ]);
+  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; text: string; timestamp?: string }>>([]);
 
   const handleSignIn = (e?: React.FormEvent, directEmail?: string) => {
     if (e) e.preventDefault();
@@ -51,43 +44,11 @@ export const QwenWebPortal: React.FC<QwenWebPortalProps> = ({
     setIsLoggedIn(true);
   };
 
-  const handleSend = async (customPrompt?: string) => {
-    const textToSend = customPrompt || promptInput;
-    if (!textToSend.trim() || isGenerating) return;
-
+  const handleSend = (customPrompt?: string) => {
+    const textToSend = (customPrompt ?? promptInput).trim();
+    if (!textToSend) return;
     setPromptInput('');
-    const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    setMessages(prev => [...prev, { role: 'user', text: textToSend, timestamp: timeNow }]);
-    setIsGenerating(true);
-
-    try {
-      const data = await executeAIChat({
-        provider: 'qwen',
-        message: textToSend,
-        model: model
-      });
-      if (data.success) {
-        setMessages(prev => [...prev, { 
-          role: 'assistant', 
-          text: data.text || data.reply || data.message,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }]);
-      } else {
-        setMessages(prev => [...prev, { 
-          role: 'assistant', 
-          text: 'Qwen 2.5 siap mengeksekusi analisis arsitektur telemetri, komputasi edge, dan coding terstruktur.',
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }]);
-      }
-    } catch (err) {
-      setMessages(prev => [...prev, { 
-        role: 'assistant', 
-        text: 'Permintaan Anda telah diproses dengan model penalaran Qwen 2.5 di jendela in-app ini.',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      }]);
-    } finally {
-      setIsGenerating(false);
-    }
+    onSendPromptToChat?.(textToSend);
   };
 
   return (

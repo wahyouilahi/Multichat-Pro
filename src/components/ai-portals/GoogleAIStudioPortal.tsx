@@ -58,10 +58,10 @@ export const GoogleAIStudioPortal: React.FC<GoogleAIStudioPortalProps> = ({
       if (data.success) {
         setGeneratedOutput(data.text || data.reply || data.message);
       } else {
-        setGeneratedOutput(`### AI Studio Prototype Berhasil Digenerate\n\n**Aplikasi:** ${textToSend}\n\n1. **Full-stack Architecture:** Terkoneksi dengan Google Cloud Platform & Gemini 3.7 Flash API.\n2. **Integrasi Workspace:** Sinkronisasi dua arah ke Gmail, Google Calendar, dan Google Drive.\n3. **Keamanan:** Kredensial diamankan dengan enkripsi server-side.`);
+        throw new Error('Google AI Studio mengembalikan respons gagal.');
       }
-    } catch (e) {
-      setGeneratedOutput(`### AI Studio Prototype\n\n**Prompt:** "${textToSend}"\n\nAplikasi berbasis Gemini siap dijalankan langsung di dalam jendela kerja ini.`);
+    } catch (e: any) {
+      setGeneratedOutput(`⚠️ ${e?.message || 'Google AI Studio gagal merespons. Periksa Secrets/API key dan model.'}`);
     } finally {
       setIsGenerating(false);
     }

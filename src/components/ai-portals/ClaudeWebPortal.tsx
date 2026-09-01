@@ -9,7 +9,6 @@ import {
 import { BrandIcon } from '../common/BrandIcon';
 import { AIAccountBadge } from './AIAccountBadge';
 import { ConnectedGmailAccount } from '../../types';
-import { executeAIChat } from '../../utils/aiService';
 
 interface ClaudeWebPortalProps {
   onOpenExternal?: () => void;
@@ -48,31 +47,7 @@ export const ClaudeWebPortal: React.FC<ClaudeWebPortalProps> = ({
   ]);
   const [activeChatId, setActiveChatId] = useState<string>('ch_1');
 
-  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; text: string; timestamp?: string }>>([
-    {
-      role: 'user',
-      text: 'Bagaimana arsitektur terbaik untuk menghubungkan 8 kamera IP CCTV di lokasi tambang tanpa listrik PLN?',
-      timestamp: '10:15'
-    },
-    {
-      role: 'assistant',
-      text: `### Rekomendasi Teknis Claude 3.5 Sonnet: Sistem CCTV Off-Grid Mandiri Energi
-
-Berikut adalah rancangan komprehensif untuk instalasi 8 Kamera IP PTZ 4K:
-
-1. **Solar PV Array & Energy Harvesting:**
-   - Total konsumsi beban: 8 kamera @ 15W + Switch PoE & Router 35W = **155 Watt continuous**.
-   - Kebutuhan harian: ~3.72 kWh/hari.
-   - Gunakan **3x 450Wp Mono Half-Cut Tier-1 Solar Panels** (Total 1.350 Wp) untuk menjamin pengisian optimal bahkan saat cuaca mendung di Berau.
-
-2. **Storage System (Baterai LiFePO4):**
-   - Bank baterai 24V 400Ah (9.6 kWh) dengan BMS cerdas. Menghasilkan *autonomy buffer* selama **48 jam** tanpa sinar matahari.
-
-3. **Smart Telemetri & MultiChat Pro Sync:**
-   - Pasang smart MPPT solar charge controller dengan port RS485 Modbus. Data tegangan, arus, dan suhu inverter diteruskan ke backend MultiChat Pro secara real-time.`,
-      timestamp: '10:16'
-    }
-  ]);
+  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; text: string; timestamp?: string }>>([]);
 
   const handleLoginSubmit = (e?: React.FormEvent, customEmail?: string) => {
     if (e) e.preventDefault();
@@ -81,43 +56,11 @@ Berikut adalah rancangan komprehensif untuk instalasi 8 Kamera IP PTZ 4K:
     setIsLoggedIn(true);
   };
 
-  const handleSend = async (customPrompt?: string) => {
-    const textToSend = customPrompt || promptInput;
-    if (!textToSend.trim() || isGenerating) return;
-
+  const handleSend = (customPrompt?: string) => {
+    const textToSend = (customPrompt ?? promptInput).trim();
+    if (!textToSend) return;
     setPromptInput('');
-    const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    setMessages(prev => [...prev, { role: 'user', text: textToSend, timestamp: timeNow }]);
-    setIsGenerating(true);
-
-    try {
-      const data = await executeAIChat({
-        provider: 'claude',
-        message: textToSend,
-        model: model
-      });
-      if (data.success) {
-        setMessages(prev => [...prev, { 
-          role: 'assistant', 
-          text: data.text || data.reply || data.message,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }]);
-      } else {
-        setMessages(prev => [...prev, { 
-          role: 'assistant', 
-          text: 'Selamat bertugas! Saya Claude 3.5 Sonnet. Saya siap membantu penulisan kode terstruktur (Artifacts), audit skema database, dan penalaran teknis dokumen operasional.',
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }]);
-      }
-    } catch (e) {
-      setMessages(prev => [...prev, { 
-        role: 'assistant', 
-        text: 'Selamat bertugas! Saya Claude dari Anthropic. Saya siap membantu penalaran mendalam dan pembuatan dokumen teknis operasional.',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      }]);
-    } finally {
-      setIsGenerating(false);
-    }
+    onSendPromptToChat?.(textToSend);
   };
 
   return (

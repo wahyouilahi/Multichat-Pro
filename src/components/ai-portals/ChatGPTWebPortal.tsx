@@ -9,7 +9,6 @@ import {
 import { BrandIcon } from '../common/BrandIcon';
 import { AIAccountBadge } from './AIAccountBadge';
 import { ConnectedGmailAccount } from '../../types';
-import { executeAIChat } from '../../utils/aiService';
 
 interface ChatGPTWebPortalProps {
   onOpenExternal?: () => void;
@@ -43,28 +42,7 @@ export const ChatGPTWebPortal: React.FC<ChatGPTWebPortalProps> = ({
   ]);
   const [activeChatId, setActiveChatId] = useState<string>('ch_1');
 
-  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; text: string; timestamp?: string }>>([
-    {
-      role: 'user',
-      text: 'Bantu saya menganalisis arsitektur sistem telemetri multi-channel untuk CCTV dan MPPT inverter di site tambang.',
-      timestamp: '09:40'
-    },
-    {
-      role: 'assistant',
-      text: `### Rekomendasi Solusi ChatGPT (GPT-4o) untuk Arsitektur Multi-Channel
-
-1. **Layer Sensor & Transmisi:**
-   - Gunakan gateway edge industrial dengan dukungan protokol Modbus-RTU over RS485 untuk membaca tegangan, arus, dan suhu MPPT solar panel.
-   - Sambungkan stream RTSP 8 kamera CCTV ke NVR lokal berdaya rendah.
-
-2. **Layer Integrasi Webhook:**
-   - Kirim telemetry heartbeat setiap 60 detik via HTTPS webhook berenkripsi AES-256 ke backend MultiChat Pro.
-
-3. **Layer Alert & Notifikasi Otomatis:**
-   - Jika tegangan baterai turun di bawah threshold 23.5V, sistem otomatis memicu notifikasi prioritas ke grup WhatsApp dan channel Telegram operator bertugas.`,
-      timestamp: '09:41'
-    }
-  ]);
+  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; text: string; timestamp?: string }>>([]);
 
   const handleLoginSubmit = (e?: React.FormEvent, customEmail?: string) => {
     if (e) e.preventDefault();
@@ -74,43 +52,13 @@ export const ChatGPTWebPortal: React.FC<ChatGPTWebPortalProps> = ({
     setShowLoginModal(false);
   };
 
-  const handleSend = async (customPrompt?: string) => {
-    const textToSend = customPrompt || promptInput;
-    if (!textToSend.trim() || isGenerating) return;
-
+  const handleSend = (customPrompt?: string) => {
+    const textToSend = (customPrompt ?? promptInput).trim();
+    if (!textToSend) return;
     setPromptInput('');
-    const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    setMessages(prev => [...prev, { role: 'user', text: textToSend, timestamp: timeNow }]);
-    setIsGenerating(true);
-
-    try {
-      const data = await executeAIChat({
-        provider: 'chatgpt',
-        message: textToSend,
-        model: model
-      });
-      if (data.success) {
-        setMessages(prev => [...prev, { 
-          role: 'assistant', 
-          text: data.text || data.reply || data.message,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }]);
-      } else {
-        setMessages(prev => [...prev, { 
-          role: 'assistant', 
-          text: 'Halo! Saya ChatGPT (GPT-4o). Saya siap menganalisis operasional, menulis kode integrasi, memeriksa telemetri perangkat, atau merancang SOP kerja.',
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }]);
-      }
-    } catch (e) {
-      setMessages(prev => [...prev, { 
-        role: 'assistant', 
-        text: 'Halo! Saya ChatGPT. Saya dapat membantu menganalisis data operasional, merancang sistem IoT, dan menyusun laporan terstruktur.',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      }]);
-    } finally {
-      setIsGenerating(false);
-    }
+    // The canonical AI Workspace owns the real request, history, loading state,
+    // and provider session. This portal is only a visual entry point.
+    onSendPromptToChat?.(textToSend);
   };
 
   return (

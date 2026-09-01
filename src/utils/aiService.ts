@@ -4,6 +4,11 @@
 
 export type AIProvider = 'aistudio' | 'chatgpt' | 'claude' | 'dola' | 'qwen';
 
+export interface AIHistoryMessage {
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+}
+
 export interface AIChatOptions {
   provider: AIProvider | string;
   message: string;
@@ -12,6 +17,7 @@ export interface AIChatOptions {
   temperature?: number;
   webSearch?: boolean;
   deepThinking?: boolean;
+  history?: AIHistoryMessage[];
 }
 
 export interface AIChatResponse {
@@ -53,7 +59,7 @@ export interface AICompareResponse {
 const PROVIDER_NAMES: Record<string, { name: string; defaultModel: string }> = {
   aistudio: { name: 'Google AI Studio', defaultModel: 'gemini-3.7-flash' },
   chatgpt: { name: 'ChatGPT', defaultModel: 'gpt-4o' },
-  claude: { name: 'Claude AI', defaultModel: 'claude-3-5-sonnet' },
+  claude: { name: 'Claude AI', defaultModel: 'claude-sonnet-4-6' },
   dola: { name: 'Dola', defaultModel: 'dola-assistant-v2' },
   qwen: { name: 'Qwen', defaultModel: 'qwen-2.5-72b' }
 };
@@ -66,19 +72,34 @@ export async function executeAIChat(options: AIChatOptions): Promise<AIChatRespo
   const provider = options.provider || 'aistudio';
   const model = options.model || getDefaultModel(provider);
 
-  const response = await fetch('/api/ai/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 95000);
+
+  let response: Response;
+  try {
+    response = await fetch('/api/ai/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
       provider,
       message: options.message,
       model,
       systemPrompt: options.systemPrompt,
       temperature: options.temperature ?? 0.7,
       webSearch: options.webSearch,
-      deepThinking: options.deepThinking
-    })
-  });
+      deepThinking: options.deepThinking,
+        history: options.history || []
+      })
+    });
+  } catch (error: any) {
+    if (error?.name === 'AbortError') {
+      throw new Error('AI tidak merespons dalam 95 detik. Periksa API key, model, atau koneksi provider.');
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+  }
 
   let data: any = null;
   try {

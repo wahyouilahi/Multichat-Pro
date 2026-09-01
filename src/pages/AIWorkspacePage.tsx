@@ -71,17 +71,20 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
   React.useEffect(() => {
     const nextProvider = getNormalizedProvider(initialProvider);
     setActiveProvider(nextProvider);
-    setViewMode('website');
+    setViewMode('chat');
+    const providerThreads = allThreads.filter(t => getNormalizedProvider(t.provider) === nextProvider);
+    const rememberedId = selectedThreadByProvider[nextProvider];
+    setActiveThreadId(rememberedId && providerThreads.some(t => t.id === rememberedId) ? rememberedId : (providerThreads[0]?.id || ''));
     if (nextProvider === 'aistudio') setModel('gemini-3.7-flash');
     else if (nextProvider === 'chatgpt') setModel('gpt-4o');
-    else if (nextProvider === 'claude') setModel('claude-3-5-sonnet');
+    else if (nextProvider === 'claude') setModel('claude-sonnet-4-6');
     else if (nextProvider === 'dola') setModel('dola-assistant-v2');
     else if (nextProvider === 'qwen') setModel('qwen-2.5-72b');
   }, [initialProvider]);
 
   const [model, setModel] = useState<string>(() => {
     if (normalizedInitialProvider === 'chatgpt') return 'gpt-4o';
-    if (normalizedInitialProvider === 'claude') return 'claude-3-5-sonnet';
+    if (normalizedInitialProvider === 'claude') return 'claude-sonnet-4-6';
     if (normalizedInitialProvider === 'dola') return 'dola-assistant-v2';
     if (normalizedInitialProvider === 'qwen') return 'qwen-2.5-72b';
     return 'gemini-3.7-flash';
@@ -92,60 +95,63 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
   const [showArtifactDrawer, setShowArtifactDrawer] = useState(false);
   const [isGmailModalOpen, setIsGmailModalOpen] = useState(false);
   const [inputText, setInputText] = useState('');
-  const [isGenerating, setIsGenerating] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Qwen specific toggles
   const [qwenWebSearch, setQwenWebSearch] = useState(true);
   const [qwenDeepThinking, setQwenDeepThinking] = useState(false);
 
-  // Local fallback if no external threads passed
-  const [localThreads, setLocalThreads] = useState<AIThread[]>([
-    {
-      id: 'thread_fallback_1',
-      provider: 'aistudio',
-      title: 'Sizing Panel Surya & CCTV Off-Grid',
-      model: 'gemini-3.7-flash',
-      updatedAt: '10:30 AM',
-      messages: [
-        {
-          id: 'aim_1',
-          role: 'user',
-          content: 'Jelaskan cara membuat sistem CCTV menggunakan solar panel untuk lokasi tambang tanpa PLN.',
-          timestamp: '10:28 AM',
-          provider: 'aistudio',
-          model: 'gemini-3.7-flash'
-        },
-        {
-          id: 'aim_2',
-          role: 'assistant',
-          content: `### Rekomendasi Teknis Sistem CCTV Solar Panel Mandiri Energi
+  const THREADS_STORAGE_KEY = 'multichat_ai_threads_v3';
 
-**1. Analisis Beban Konsumsi:**
-- 8 Kamera IP PTZ 4K @ 15W = 120W
-- 1 Switch Industrial PoE + Router = 35W
-- Total Konsumsi Berjalan: **155 Watt** (~3.72 kWh per hari)
-
-**2. Rekomendasi Solar Array & Baterai:**
-- **Panel Surya:** 3x 450Wp Mono Half-Cut Tier-1 (Total 1.350 Wp).
-- **Baterai Storage:** Baterai LiFePO4 24V 400Ah (Daya cadangan 2 hari otonom tanpa sinar matahari).
-- **Solar Controller:** Smart MPPT 60A/100V dengan protokol telemetri RS485 yang siap terintegrasi ke MultiChat Pro Dashboard.`,
-          timestamp: '10:30 AM',
-          provider: 'aistudio',
-          model: 'gemini-3.7-flash',
-          tokenUsage: { promptTokens: 32, completionTokens: 184, totalTokens: 216 },
-          durationMs: 1140
-        }
-      ]
+  // AI history is persistent and independent per provider. External thread state is
+  // supported when supplied by the parent; otherwise browser localStorage is used.
+  const [localThreads, setLocalThreads] = useState<AIThread[]>(() => {
+    try {
+      const saved = localStorage.getItem(THREADS_STORAGE_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
     }
-  ]);
+  });
 
-  const activeThreadList = (threads.length > 0 ? threads : localThreads).filter(
-    t => t.provider === activeProvider || !t.provider
-  );
-  
-  const [activeThreadId, setActiveThreadId] = useState<string>(activeThreadList[0]?.id || '');
+  const usingExternalThreads = typeof onSaveThread === 'function' || typeof onDeleteThread === 'function';
+  const allThreads = usingExternalThreads ? threads : localThreads;
+
+  React.useEffect(() => {
+    if (!usingExternalThreads) {
+      try {
+        localStorage.setItem(THREADS_STORAGE_KEY, JSON.stringify(localThreads));
+      } catch (e) {
+        console.error('Gagal menyimpan riwayat AI:', e);
+      }
+    }
+  }, [localThreads, usingExternalThreads]);
+
+  const activeThreadList = allThreads
+    .filter(t => getNormalizedProvider(t.provider) === getNormalizedProvider(activeProvider))
+    .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+
+  const [activeThreadId, setActiveThreadId] = useState<string>('');
+  const [selectedThreadByProvider, setSelectedThreadByProvider] = useState<Record<string, string>>(() => {
+    try {
+      const saved = localStorage.getItem('multichat_ai_selected_threads_v1');
+      const parsed = saved ? JSON.parse(saved) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  });
+  const [generatingThreadIds, setGeneratingThreadIds] = useState<Record<string, boolean>>({});
+
+  React.useEffect(() => {
+    try {
+      localStorage.setItem('multichat_ai_selected_threads_v1', JSON.stringify(selectedThreadByProvider));
+    } catch {}
+  }, [selectedThreadByProvider]);
+
   const currentThread = activeThreadList.find(t => t.id === activeThreadId) || activeThreadList[0];
+  const currentThreadIsGenerating = !!(currentThread && generatingThreadIds[currentThread.id]);
 
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
@@ -154,12 +160,21 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
 
   const handleProviderChange = (pId: PlatformId) => {
     setActiveProvider(pId);
+    setViewMode('chat');
     if (pId === 'aistudio') setModel('gemini-3.7-flash');
     else if (pId === 'chatgpt' || pId === 'chatgpt_1' || pId === 'chatgpt_2') setModel('gpt-4o');
-    else if (pId === 'claude' || pId === 'claude_1' || pId === 'claude_2') setModel('claude-3-5-sonnet');
+    else if (pId === 'claude' || pId === 'claude_1' || pId === 'claude_2') setModel('claude-sonnet-4-6');
     else if (pId === 'dola') setModel('dola-assistant-v2');
     else if (pId === 'qwen') setModel('qwen-2.5-72b');
-    // Keep website view as default when switching between AI apps
+
+    const normalizedId = getNormalizedProvider(pId);
+    const providerThreads = allThreads.filter(t => getNormalizedProvider(t.provider) === normalizedId);
+    const rememberedId = selectedThreadByProvider[normalizedId];
+    setActiveThreadId(
+      rememberedId && providerThreads.some(t => t.id === rememberedId)
+        ? rememberedId
+        : (providerThreads[0]?.id || '')
+    );
   };
 
   const officialUrls: Record<string, string> = {
@@ -184,13 +199,33 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
   };
 
   const handleSendMessage = async (customPrompt?: string) => {
-    const textToSend = customPrompt || inputText;
-    if (!textToSend.trim() || isGenerating) return;
+    const textToSend = (customPrompt ?? inputText).trim();
+    if (!textToSend) return;
 
-    setInputText('');
+    let targetThread = currentThread;
+    if (!targetThread) {
+      targetThread = {
+        id: `thread_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        userId: currentUser?.id,
+        provider: activeProvider,
+        title: textToSend.slice(0, 36),
+        model,
+        systemPrompt,
+        temperature,
+        messages: [],
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    if (generatingThreadIds[targetThread.id]) return;
+
+    const history = (targetThread.messages || []).map(m => ({
+      role: m.role,
+      content: m.content
+    }));
 
     const newUserMsg: AIMessage = {
-      id: `msg_u_${Date.now()}`,
+      id: `msg_u_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       role: 'user',
       content: textToSend,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -198,38 +233,23 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
       model
     };
 
-    let targetThread = currentThread;
-    if (!targetThread) {
-      targetThread = {
-        id: `thread_${Date.now()}`,
-        userId: currentUser?.id,
-        provider: activeProvider,
-        title: textToSend.slice(0, 32) + '...',
-        model,
-        systemPrompt,
-        temperature,
-        messages: [],
-        updatedAt: 'Baru saja'
-      };
-    }
-
-    const updatedMessages = [...(targetThread.messages || []), newUserMsg];
-    const threadTitle = targetThread.messages.length === 0 ? textToSend.slice(0, 36) : targetThread.title;
-    
     const updatedThread: AIThread = {
       ...targetThread,
-      title: threadTitle,
-      messages: updatedMessages,
-      updatedAt: 'Baru saja'
+      title: targetThread.messages.length === 0 ? textToSend.slice(0, 36) : targetThread.title,
+      messages: [...(targetThread.messages || []), newUserMsg],
+      updatedAt: new Date().toISOString()
     };
 
-    if (onSaveThread) {
-      onSaveThread(updatedThread);
-    } else {
-      setLocalThreads(prev => [updatedThread, ...prev.filter(t => t.id !== targetThread?.id)]);
-    }
+    const saveThread = (thread: AIThread) => {
+      if (onSaveThread) onSaveThread(thread);
+      else setLocalThreads(prev => [thread, ...prev.filter(t => t.id !== thread.id)]);
+    };
+
+    saveThread(updatedThread);
     setActiveThreadId(targetThread.id);
-    setIsGenerating(true);
+    setSelectedThreadByProvider(prev => ({ ...prev, [getNormalizedProvider(activeProvider)]: targetThread!.id }));
+    setInputText('');
+    setGeneratingThreadIds(prev => ({ ...prev, [targetThread!.id]: true }));
 
     try {
       const resData = await executeAIChat({
@@ -239,38 +259,49 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
         systemPrompt,
         temperature,
         webSearch: qwenWebSearch,
-        deepThinking: qwenDeepThinking
+        deepThinking: qwenDeepThinking,
+        history
       });
 
-      if (resData.success) {
-        const assistantMsg: AIMessage = {
-          id: `msg_a_${Date.now()}`,
-          role: 'assistant',
-          content: resData.text || resData.reply || resData.message,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          provider: activeProvider,
-          model: resData.model || model,
-          tokenUsage: resData.tokenUsage || { promptTokens: 45, completionTokens: 210, totalTokens: 255 },
-          durationMs: resData.durationMs || 980
-        };
+      const assistantMsg: AIMessage = {
+        id: `msg_a_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        role: 'assistant',
+        content: resData.text || resData.reply || resData.message,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        provider: activeProvider,
+        model: resData.model || model,
+        tokenUsage: resData.tokenUsage || { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        durationMs: resData.durationMs || 0
+      };
 
-        const finalizedThread: AIThread = {
-          ...updatedThread,
-          messages: [...updatedMessages, assistantMsg]
-        };
-
-        if (onSaveThread) {
-          onSaveThread(finalizedThread);
-        } else {
-          setLocalThreads(prev => prev.map(t => t.id === targetThread.id ? finalizedThread : t));
-        }
-      } else {
-        triggerToast('Error merespons: AI server error');
-      }
+      saveThread({
+        ...updatedThread,
+        messages: [...updatedThread.messages, assistantMsg],
+        updatedAt: new Date().toISOString()
+      });
     } catch (err: any) {
-      triggerToast('Gagal memproses respons AI.');
+      const errorText = err?.message || 'Gagal memproses respons AI.';
+      const errorMsg: AIMessage = {
+        id: `msg_err_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        role: 'assistant',
+        content: `⚠️ ${errorText}`,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        provider: activeProvider,
+        model,
+        isError: true
+      };
+      saveThread({
+        ...updatedThread,
+        messages: [...updatedThread.messages, errorMsg],
+        updatedAt: new Date().toISOString()
+      });
+      triggerToast(errorText);
     } finally {
-      setIsGenerating(false);
+      setGeneratingThreadIds(prev => {
+        const next = { ...prev };
+        delete next[targetThread!.id];
+        return next;
+      });
     }
   };
 
@@ -292,6 +323,7 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
       setLocalThreads(prev => [newT, ...prev]);
     }
     setActiveThreadId(newT.id);
+    setSelectedThreadByProvider(prev => ({ ...prev, [getNormalizedProvider(activeProvider)]: newT.id }));
     setViewMode('chat');
     triggerToast(`Sesi obrolan baru dimulai untuk ${getProviderMeta(activeProvider).name}`);
   };
@@ -303,6 +335,8 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
       } else {
         setLocalThreads(prev => prev.filter(t => t.id !== threadId));
       }
+      setSelectedThreadByProvider(prev => Object.fromEntries(Object.entries(prev).filter(([, id]) => id !== threadId)));
+      if (activeThreadId === threadId) setActiveThreadId('');
       triggerToast('Sesi AI berhasil dihapus.');
     }
   };
@@ -335,7 +369,7 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
         return {
           id: 'claude',
           name: 'Claude AI',
-          tagline: 'Anthropic Claude 3.5 Sonnet Artifacts',
+          tagline: 'Anthropic Claude Sonnet 4.6 Artifacts',
           officialUrl: 'https://claude.ai',
           accentBg: 'bg-amber-500/10 border-amber-500/30 text-amber-300',
           btnAccent: 'bg-amber-600 hover:bg-amber-500 text-white',
@@ -533,7 +567,7 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
                     return (
                       <div
                         key={t.id}
-                        onClick={() => setActiveThreadId(t.id)}
+                        onClick={() => { setActiveThreadId(t.id); setSelectedThreadByProvider(prev => ({ ...prev, [getNormalizedProvider(activeProvider)]: t.id })); setViewMode('chat'); }}
                         className={`p-3 rounded-xl cursor-pointer transition-all flex items-start justify-between gap-2 group ${
                           isSel ? 'bg-slate-900 border border-slate-800 text-white' : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
                         }`}
@@ -697,7 +731,7 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
                   })
                 )}
 
-                {isGenerating && (
+                {currentThreadIsGenerating && (
                   <div className="flex gap-3 max-w-3xl mr-auto animate-pulse">
                     <div className="w-8 h-8 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-blue-400">
                       <BrandIcon name={activeProvider} size={16} className="animate-pulse" />
@@ -722,7 +756,7 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
                   />
                   <button
                     type="submit"
-                    disabled={!inputText.trim() || isGenerating}
+                    disabled={!inputText.trim() || currentThreadIsGenerating}
                     className={`p-3 rounded-xl ${meta.btnAccent} font-bold disabled:opacity-50 disabled:cursor-not-allowed shadow-lg cursor-pointer shrink-0`}
                     id="btn-send-ai-prompt"
                   >
@@ -767,8 +801,8 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
                       )}
                       {activeProvider === 'claude' && (
                         <>
-                          <option value="claude-3-5-sonnet">Claude 3.5 Sonnet</option>
-                          <option value="claude-3-opus">Claude 3 Opus</option>
+                          <option value="claude-sonnet-4-6">Claude Sonnet 4.6</option>
+                          <option value="claude-opus-4-8">Claude Opus 4.8</option>
                         </>
                       )}
                       {activeProvider === 'dola' && (

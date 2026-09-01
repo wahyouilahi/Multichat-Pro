@@ -34,7 +34,7 @@ export const AIComparePage: React.FC<AIComparePageProps> = ({
   const availableProviders: { id: PlatformId; name: string; model: string; color: string }[] = [
     { id: 'aistudio', name: 'Google AI Studio', model: 'gemini-3.7-flash', color: 'border-blue-500/40 bg-blue-500/10 text-blue-300' },
     { id: 'chatgpt', name: 'ChatGPT', model: 'gpt-4o', color: 'border-teal-500/40 bg-teal-500/10 text-teal-300' },
-    { id: 'claude', name: 'Claude AI', model: 'claude-3-5-sonnet', color: 'border-amber-500/40 bg-amber-500/10 text-amber-300' },
+    { id: 'claude', name: 'Claude AI', model: 'claude-sonnet-4-6', color: 'border-amber-500/40 bg-amber-500/10 text-amber-300' },
     { id: 'dola', name: 'Dola', model: 'dola-assistant-v2', color: 'border-violet-500/40 bg-violet-500/10 text-violet-300' },
     { id: 'qwen', name: 'Qwen', model: 'qwen-2.5-72b', color: 'border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-300' }
   ];
@@ -94,17 +94,15 @@ export const AIComparePage: React.FC<AIComparePageProps> = ({
       }
     } catch (err: any) {
       console.error('Compare error:', err);
-      // Fallback display
       setResults(selectedProviders.map(pId => {
         const pInfo = availableProviders.find(ap => ap.id === pId);
         return {
           provider: pId,
           providerName: pInfo?.name || pId,
           model: pInfo?.model || 'auto',
-          status: 'success',
-          text: `[${pInfo?.name}] Hasil analisis untuk prompt: "${textToRun}"\n\n1. Pendekatan arsitektur terintegrasi dengan modul fail-safe.\n2. Telemetri komputasi edge dan mitigasi packet loss.\n3. Skalabilitas tinggi dalam ekosistem OmniDesk.`,
-          durationMs: 950,
-          tokens: 280
+          status: 'error',
+          text: '',
+          error: err?.message || 'AI Compare gagal menghubungi server/provider.'
         };
       }));
     } finally {
@@ -362,6 +360,10 @@ export const AIComparePage: React.FC<AIComparePageProps> = ({
                         <div className="h-4 bg-slate-800 rounded w-5/6"></div>
                         <div className="h-4 bg-slate-800 rounded w-4/6"></div>
                         <div className="h-4 bg-slate-800 rounded w-3/4"></div>
+                      </div>
+                    ) : res.status === 'error' ? (
+                      <div className="whitespace-pre-wrap text-rose-300">
+                        ⚠️ {res.error || 'Provider gagal merespons.'}
                       </div>
                     ) : (
                       <div className="whitespace-pre-wrap">

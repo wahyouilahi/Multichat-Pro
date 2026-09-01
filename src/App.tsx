@@ -32,7 +32,8 @@ import {
   AuditLog,
   AppNotification,
   AppUser,
-  ConnectedGmailAccount
+  ConnectedGmailAccount,
+  AIThread
 } from './types';
 import { ROLE_METADATA } from './utils/rbac';
 import { Language, TRANSLATIONS } from './utils/i18n';
@@ -42,6 +43,7 @@ const USERS_STORAGE_KEY = 'multichat_users_v2';
 const CURRENT_USER_STORAGE_KEY = 'multichat_current_user_v2';
 const THEME_STORAGE_KEY = 'multichat_theme_v2';
 const LANG_STORAGE_KEY = 'multichat_lang_v2';
+const AI_THREADS_STORAGE_KEY = 'multichat_ai_threads_v4';
 
 export default function App() {
   const [currentView, setCurrentView] = useState<string>('dashboard');
@@ -58,6 +60,36 @@ export default function App() {
   const [prompts, setPrompts] = useState<PromptTemplate[]>(INITIAL_PROMPTS);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(INITIAL_AUDIT_LOGS);
   const [notifications, setNotifications] = useState<AppNotification[]>(INITIAL_NOTIFICATIONS);
+
+  // AI conversations are owned by App so they survive provider/page switches.
+  // The workspace component is intentionally kept mounted, but keeping the source
+  // of truth here also protects history if the workspace is ever remounted.
+  const [aiThreads, setAiThreads] = useState<AIThread[]>(() => {
+    try {
+      const saved = localStorage.getItem(AI_THREADS_STORAGE_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      console.error('Failed to load AI threads:', e);
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(AI_THREADS_STORAGE_KEY, JSON.stringify(aiThreads));
+    } catch (e) {
+      console.error('Failed to persist AI threads:', e);
+    }
+  }, [aiThreads]);
+
+  const handleSaveAIThread = (thread: AIThread) => {
+    setAiThreads(prev => [thread, ...prev.filter(t => t.id !== thread.id)]);
+  };
+
+  const handleDeleteAIThread = (threadId: string) => {
+    setAiThreads(prev => prev.filter(t => t.id !== threadId));
+  };
 
   // Gmail & Google Workspace AI Accounts State
   const [gmailAccounts, setGmailAccounts] = useState<ConnectedGmailAccount[]>(INITIAL_GMAIL_ACCOUNTS);
@@ -472,11 +504,10 @@ export default function App() {
       });
 
       callback(response.text.trim());
-    } catch (error) {
+    } catch (error: any) {
       console.error('AI Draft Error:', error);
-      callback(
-        'Maaf, draf AI tidak dapat dibuat saat ini. Periksa konfigurasi provider AI yang sedang dipilih.'
-      );
+      showToast(error?.message || 'Provider AI gagal membuat draft.');
+      callback('');
     } finally {
       setIsAiDrafting(false);
     }
@@ -642,10 +673,14 @@ export default function App() {
             />
           )}
 
-          {/* AI Workspace View */}
-          {currentView === 'ai_workspace' && (
+          {/* AI Workspace stays mounted so in-flight requests and history survive provider/page changes. */}
+          <div className={currentView === 'ai_workspace' ? 'h-full w-full' : 'hidden'}>
             <AIWorkspacePage
               initialProvider={activeAIProvider}
+              currentUser={currentUser}
+              threads={aiThreads.filter(t => !t.userId || t.userId === currentUser.id)}
+              onSaveThread={handleSaveAIThread}
+              onDeleteThread={handleDeleteAIThread}
               activeGmailEmail={activeGmailEmail}
               gmailAccounts={gmailAccounts}
               onSelectGmailAccount={handleSelectGmailAccount}
@@ -664,7 +699,7 @@ export default function App() {
                 showToast('Percakapan AI berhasil disimpan ke Prompt Library.');
               }}
             />
-          )}
+          </div>
 
           {/* Prompt Library View */}
           {currentView === 'prompt_library' && (

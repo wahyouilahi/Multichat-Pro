@@ -7,7 +7,6 @@ import {
 } from 'lucide-react';
 import { BrandIcon } from '../common/BrandIcon';
 import { ConnectedGmailAccount } from '../../types';
-import { executeAIChat } from '../../utils/aiService';
 
 interface DolaWebPortalProps {
   onOpenExternal?: () => void;
@@ -50,43 +49,11 @@ export const DolaWebPortal: React.FC<DolaWebPortalProps> = ({
     setShowLoginModal(false);
   };
 
-  const handleSend = async (customPrompt?: string) => {
-    const textToSend = customPrompt || promptInput;
-    if (!textToSend.trim() || isGenerating) return;
-
+  const handleSend = (customPrompt?: string) => {
+    const textToSend = (customPrompt ?? promptInput).trim();
+    if (!textToSend) return;
     setPromptInput('');
-    const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    setMessages(prev => [...prev, { role: 'user', text: textToSend, timestamp: timeNow }]);
-    setIsGenerating(true);
-
-    try {
-      const data = await executeAIChat({
-        provider: 'dola',
-        message: textToSend,
-        model: 'dola-assistant'
-      });
-      if (data.success) {
-        setMessages(prev => [...prev, { 
-          role: 'assistant', 
-          text: data.text || data.reply || data.message,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }]);
-      } else {
-        setMessages(prev => [...prev, { 
-          role: 'assistant', 
-          text: `Halo! Saya Dola AI Assistant. Saya siap membantu penjadwalan pintar, automasi pesan WhatsApp/Telegram, pengeditan gambar (Hilangkan Benda), dan penyusunan dokumen.`,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }]);
-      }
-    } catch (e) {
-      setMessages(prev => [...prev, { 
-        role: 'assistant', 
-        text: `Halo! Saya Dola AI. Permintaan Anda "${textToSend}" telah diproses secara real-time di jendela ini.`,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      }]);
-    } finally {
-      setIsGenerating(false);
-    }
+    onSendPromptToChat?.(textToSend);
   };
 
   return (

@@ -594,7 +594,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               >
                 <option value="gemini-3.7-flash">Google AI Studio (Gemini 3.7 Flash)</option>
                 <option value="gpt-4o">ChatGPT (GPT-4o)</option>
-                <option value="claude-3-5-sonnet">Claude (Claude 3.5 Sonnet)</option>
+                <option value="claude-sonnet-4-6">Claude (Sonnet 4.6)</option>
                 <option value="dola-assistant-v2">Dola</option>
                 <option value="qwen-2.5-72b">Qwen (Qwen 2.5 72B)</option>
               </select>

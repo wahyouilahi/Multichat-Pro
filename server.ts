@@ -1,10 +1,11 @@
+import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 3000);
 
 app.use(express.json({ limit: '10mb' }));
 
@@ -52,7 +53,7 @@ app.get('/api/health', (req, res) => {
 
 const PROVIDERS: Record<string, { name: string; model: string }> = {
   chatgpt: { name: 'ChatGPT', model: process.env.OPENAI_MODEL || 'gpt-4o' },
-  claude: { name: 'Claude AI', model: process.env.CLAUDE_MODEL || 'claude-3-5-sonnet' },
+  claude: { name: 'Claude AI', model: process.env.CLAUDE_MODEL || 'claude-sonnet-4-6' },
   aistudio: { name: 'Google AI Studio', model: process.env.GEMINI_MODEL || 'gemini-3.7-flash' },
   qwen: { name: 'Qwen', model: process.env.QWEN_MODEL || 'qwen-2.5-72b' },
   dola: { name: 'Dola', model: process.env.DOLA_MODEL || 'dola-assistant-v2' }
@@ -65,15 +66,32 @@ function providerMeta(provider: string) {
   return PROVIDERS[provider] || { name: provider, model: 'auto' };
 }
 
+
+const AI_REQUEST_TIMEOUT_MS = Number(process.env.AI_REQUEST_TIMEOUT_MS || 60000);
+function withTimeout(ms: number = AI_REQUEST_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  return { signal: controller.signal, clear: () => clearTimeout(timer) };
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit = {}) {
+  const t = withTimeout();
+  try {
+    return await fetch(url, { ...init, signal: t.signal });
+  } finally {
+    t.clear();
+  }
+}
+
 function estimateTokens(text: string) {
   return Math.max(1, Math.ceil(text.length / 4));
 }
 
-async function callOpenAI(message: string, model: string, systemPrompt: string, temperature: number) {
+async function callOpenAI(message: string, model: string, systemPrompt: string, temperature: number, history: any[] = []) {
   const apiKey = process.env.OPENAI_API_KEY_1 || process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error('OPENAI_API_KEY_1 / OPENAI_API_KEY belum dikonfigurasi.');
 
-  const resp = await fetch('https://api.openai.com/v1/responses', {
+  const resp = await fetchWithTimeout('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -82,8 +100,15 @@ async function callOpenAI(message: string, model: string, systemPrompt: string, 
     body: JSON.stringify({
       model,
       instructions: systemPrompt,
-      input: message,
-      temperature
+      input: [
+        ...history.filter((m: any) => m.role === 'user' || m.role === 'assistant').map((m: any) => ({
+          role: m.role === 'assistant' ? 'assistant' : 'user',
+          content: [{ type: 'input_text', text: String(m.content || '') }]
+        })),
+        { role: 'user', content: [{ type: 'input_text', text: message }] }
+      ],
+      temperature,
+      max_output_tokens: 4096
     })
   });
 
@@ -104,11 +129,11 @@ async function callOpenAI(message: string, model: string, systemPrompt: string, 
   return { text, usage: data.usage };
 }
 
-async function callAnthropic(message: string, model: string, systemPrompt: string, temperature: number) {
+async function callAnthropic(message: string, model: string, systemPrompt: string, temperature: number, history: any[] = []) {
   const apiKey = process.env.CLAUDE_API_KEY_1 || process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error('CLAUDE_API_KEY_1 / ANTHROPIC_API_KEY belum dikonfigurasi.');
 
-  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+  const resp = await fetchWithTimeout('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -119,8 +144,10 @@ async function callAnthropic(message: string, model: string, systemPrompt: strin
       model,
       max_tokens: 4096,
       system: systemPrompt,
-      temperature,
-      messages: [{ role: 'user', content: message }]
+      messages: [
+        ...history.filter((m: any) => m.role === 'user' || m.role === 'assistant').map((m: any) => ({ role: m.role, content: String(m.content || '') })),
+        { role: 'user', content: message }
+      ]
     })
   });
 
@@ -138,13 +165,13 @@ async function callAnthropic(message: string, model: string, systemPrompt: strin
   return { text, usage: data.usage };
 }
 
-async function callQwen(message: string, model: string, systemPrompt: string, temperature: number) {
+async function callQwen(message: string, model: string, systemPrompt: string, temperature: number, history: any[] = []) {
   const apiKey = process.env.QWEN_API_KEY || process.env.DASHSCOPE_API_KEY;
   if (!apiKey) throw new Error('QWEN_API_KEY / DASHSCOPE_API_KEY belum dikonfigurasi.');
 
   // DashScope OpenAI-compatible endpoint.
   const baseUrl = process.env.QWEN_BASE_URL || 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1';
-  const resp = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+  const resp = await fetchWithTimeout(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -155,6 +182,7 @@ async function callQwen(message: string, model: string, systemPrompt: string, te
       temperature,
       messages: [
         { role: 'system', content: systemPrompt },
+        ...history.filter((m: any) => m.role === 'user' || m.role === 'assistant').map((m: any) => ({ role: m.role, content: String(m.content || '') })),
         { role: 'user', content: message }
       ]
     })
@@ -170,7 +198,7 @@ async function callQwen(message: string, model: string, systemPrompt: string, te
   return { text, usage: data.usage };
 }
 
-async function callGemini(message: string, model: string, systemPrompt: string, temperature: number) {
+async function callGemini(message: string, model: string, systemPrompt: string, temperature: number, history: any[] = []) {
   if (!process.env.GEMINI_API_KEY) {
     throw new Error('GEMINI_API_KEY belum dikonfigurasi.');
   }
@@ -180,10 +208,15 @@ async function callGemini(message: string, model: string, systemPrompt: string, 
 
   const response = await ai.models.generateContent({
     model,
-    contents: message,
+    contents: [
+      ...history.filter((m: any) => m.role === 'user' || m.role === 'assistant').map((m: any) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: String(m.content || '') }]
+      })),
+      { role: 'user', parts: [{ text: message }] }
+    ],
     config: {
-      systemInstruction: systemPrompt,
-      temperature
+      systemInstruction: systemPrompt
     }
   });
 
@@ -192,7 +225,7 @@ async function callGemini(message: string, model: string, systemPrompt: string, 
   return { text, usage: (response as any).usageMetadata };
 }
 
-async function callDola(message: string, model: string, systemPrompt: string, temperature: number) {
+async function callDola(message: string, model: string, systemPrompt: string, temperature: number, history: any[] = []) {
   // Dola does not have a universally supported public API contract in this app.
   // If the deployment provides a Dola-compatible gateway, configure it explicitly.
   const url = process.env.DOLA_API_URL;
@@ -202,7 +235,7 @@ async function callDola(message: string, model: string, systemPrompt: string, te
     throw new Error('Dola API belum dikonfigurasi. Isi DOLA_API_URL dan DOLA_API_KEY untuk mengaktifkan Dola.');
   }
 
-  const resp = await fetch(url, {
+  const resp = await fetchWithTimeout(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -212,7 +245,8 @@ async function callDola(message: string, model: string, systemPrompt: string, te
       model,
       message,
       systemPrompt,
-      temperature
+      temperature,
+      history
     })
   });
 
@@ -231,26 +265,48 @@ async function callProvider(
   message: string,
   model: string,
   systemPrompt: string,
-  temperature: number
+  temperature: number,
+  history: any[] = []
 ) {
-  switch (provider) {
-    case 'chatgpt':
-    case 'chatgpt_1':
-    case 'chatgpt_2':
-      return callOpenAI(message, model, systemPrompt, temperature);
-    case 'claude':
-    case 'claude_1':
-    case 'claude_2':
-      return callAnthropic(message, model, systemPrompt, temperature);
-    case 'aistudio':
-      return callGemini(message, model, systemPrompt, temperature);
-    case 'qwen':
-      return callQwen(message, model, systemPrompt, temperature);
-    case 'dola':
-      return callDola(message, model, systemPrompt, temperature);
-    default:
-      throw new Error(`AI provider "${provider}" tidak didukung.`);
+  const hasOpenAI = !!(process.env.OPENAI_API_KEY_1 || process.env.OPENAI_API_KEY);
+  const hasClaude = !!(process.env.CLAUDE_API_KEY_1 || process.env.ANTHROPIC_API_KEY);
+  const hasQwen = !!(process.env.QWEN_API_KEY || process.env.DASHSCOPE_API_KEY);
+  const hasDola = !!(process.env.DOLA_API_URL && process.env.DOLA_API_KEY);
+  const hasGemini = !!process.env.GEMINI_API_KEY;
+
+  if ((provider === 'chatgpt' || provider === 'chatgpt_1' || provider === 'chatgpt_2') && hasOpenAI) {
+    return callOpenAI(message, model, systemPrompt, temperature, history);
   }
+  if ((provider === 'claude' || provider === 'claude_1' || provider === 'claude_2') && hasClaude) {
+    return callAnthropic(message, model, systemPrompt, temperature, history);
+  }
+  if (provider === 'qwen' && hasQwen) {
+    return callQwen(message, model, systemPrompt, temperature, history);
+  }
+  if (provider === 'dola' && hasDola) {
+    return callDola(message, model, systemPrompt, temperature, history);
+  }
+  if (provider === 'aistudio' && hasGemini) {
+    return callGemini(message, model || 'gemini-3.7-flash', systemPrompt, temperature, history);
+  }
+
+  if (provider === 'dola') {
+    throw new Error('Dola API belum dikonfigurasi. Isi DOLA_API_URL dan DOLA_API_KEY.');
+  }
+  if (provider.startsWith('chatgpt')) {
+    throw new Error('OpenAI API belum dikonfigurasi. Isi OPENAI_API_KEY atau OPENAI_API_KEY_1.');
+  }
+  if (provider.startsWith('claude')) {
+    throw new Error('Claude API belum dikonfigurasi. Isi ANTHROPIC_API_KEY atau CLAUDE_API_KEY_1.');
+  }
+  if (provider === 'qwen') {
+    throw new Error('Qwen API belum dikonfigurasi. Isi QWEN_API_KEY atau DASHSCOPE_API_KEY.');
+  }
+  if (provider === 'aistudio') {
+    throw new Error('GEMINI_API_KEY belum dikonfigurasi.');
+  }
+
+  throw new Error(`AI Provider "${provider}" belum dikonfigurasi.`);
 }
 
 // ----------------------------------------------------
@@ -265,7 +321,8 @@ app.post('/api/ai/chat', async (req, res) => {
       message,
       model,
       systemPrompt,
-      temperature = 0.7
+      temperature = 0.7,
+      history = []
     } = req.body;
 
     if (!message || typeof message !== 'string' || !message.trim()) {
@@ -288,7 +345,8 @@ app.post('/api/ai/chat', async (req, res) => {
       prompt,
       selectedModel,
       cleanSystemPrompt,
-      Number(temperature) || 0.7
+      Number(temperature) || 0.7,
+      Array.isArray(history) ? history.slice(-40) : []
     );
 
     const text = result.text;
@@ -315,9 +373,12 @@ app.post('/api/ai/chat', async (req, res) => {
     });
   } catch (error: any) {
     console.error('[AI CHAT]', error);
+    const message = error?.name === 'AbortError'
+      ? 'Permintaan AI melebihi batas waktu 60 detik. Periksa API key, model, dan koneksi provider.'
+      : (error?.message || 'AI provider request failed');
     return res.status(502).json({
       success: false,
-      error: error?.message || 'AI provider request failed'
+      error: message
     });
   }
 });

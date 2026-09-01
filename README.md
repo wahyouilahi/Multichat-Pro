@@ -43,3 +43,18 @@ The AI chat mode sends the user's prompt directly to the selected provider. It n
 - "Gunakan AI Compare..."
 
 templates into normal chat responses.
+
+## Security and GitHub
+
+- Never put real API keys in `.env.example`, source code, `localStorage`, or frontend bundles.
+- Configure real credentials through Google AI Studio Secrets / deployment environment variables.
+- `.env`, `.env.local`, and other local environment files are ignored by Git.
+- If a secret has ever been committed or uploaded, revoke/rotate it at the provider and create a new secret.
+
+## AI Workspace behavior
+
+- AI threads are persisted centrally in `localStorage` under `multichat_ai_threads_v4`.
+- The AI Workspace remains mounted while navigating to other application pages, so in-flight requests continue.
+- Each provider has isolated thread history: Google AI Studio, ChatGPT, Claude, Dola, and Qwen.
+- Provider portal mock screens delegate chat prompts to the canonical AI Workspace; they no longer fabricate fallback answers.
+- AI Compare displays provider errors instead of inventing placeholder responses.
