@@ -57,7 +57,7 @@ export interface AICompareResponse {
 }
 
 const PROVIDER_NAMES: Record<string, { name: string; defaultModel: string }> = {
-  aistudio: { name: 'Google AI Studio', defaultModel: 'gemini-2.5-flash' },
+  aistudio: { name: 'Google AI Studio', defaultModel: 'gemini-3.7-flash' },
   chatgpt: { name: 'ChatGPT', defaultModel: 'gpt-4o' },
   claude: { name: 'Claude AI', defaultModel: 'claude-sonnet-4-6' },
   dola: { name: 'Dola', defaultModel: 'dola-assistant-v2' },
@@ -66,6 +66,16 @@ const PROVIDER_NAMES: Record<string, { name: string; defaultModel: string }> = {
 
 function getDefaultModel(provider: string) {
   return PROVIDER_NAMES[provider]?.defaultModel || 'auto';
+}
+
+// Optional separate backend URL for static frontend hosting. Leave empty for same-origin
+// deployments (Vercel Functions / Express / Cloud Run), which is the recommended mode.
+const API_BASE_URL = String((import.meta as any).env?.VITE_API_BASE_URL || '')
+  .trim()
+  .replace(/\/$/, '');
+
+function apiUrl(path: string) {
+  return `${API_BASE_URL}${path}`;
 }
 
 export async function executeAIChat(options: AIChatOptions): Promise<AIChatResponse> {
@@ -77,7 +87,7 @@ export async function executeAIChat(options: AIChatOptions): Promise<AIChatRespo
 
   let response: Response;
   try {
-    response = await fetch('/api/ai/chat', {
+    response = await fetch(apiUrl('/api/ai/chat'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: controller.signal,
@@ -152,7 +162,7 @@ export async function executeAICompare(
   prompt: string,
   providers: string[]
 ): Promise<AICompareResponse> {
-  const response = await fetch('/api/ai/compare', {
+  const response = await fetch(apiUrl('/api/ai/compare'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ prompt, providers })

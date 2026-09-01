@@ -15,7 +15,8 @@ app.use(express.json({ limit: '10mb' }));
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    appName: 'OmniDesk AI',
+    appName: 'MultiChat Pro',
+    backend: 'express',
     version: '1.0.0',
     timestamp: new Date().toISOString(),
     aiEngine: {

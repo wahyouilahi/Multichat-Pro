@@ -1,13 +1,12 @@
 // Shared server-side AI gateway used by the Express server and Vercel functions.
 // Never import this module from browser code.
-import { GoogleGenAI } from '@google/genai';
 
 export type ProviderId = 'aistudio' | 'chatgpt' | 'claude' | 'dola' | 'qwen';
 
 export const PROVIDERS: Record<string, { name: string; model: string }> = {
   chatgpt: { name: 'ChatGPT', model: process.env.OPENAI_MODEL || 'gpt-4o' },
   claude: { name: 'Claude AI', model: process.env.CLAUDE_MODEL || 'claude-sonnet-4-6' },
-  aistudio: { name: 'Google AI Studio', model: process.env.GEMINI_MODEL || 'gemini-2.5-flash' },
+  aistudio: { name: 'Google AI Studio', model: process.env.GEMINI_MODEL || 'gemini-3.7-flash' },
   qwen: { name: 'Qwen', model: process.env.QWEN_MODEL || 'qwen-2.5-72b' },
   dola: { name: 'Dola', model: process.env.DOLA_MODEL || 'dola-assistant-v2' }
 };
@@ -116,53 +115,43 @@ async function callGemini(message: string, model: string, systemPrompt: string, 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error('GEMINI_API_KEY belum dikonfigurasi.');
 
-  const ai = new GoogleGenAI({ apiKey });
-  const contents = [
-    ...history
-      .filter((m: any) => m.role === 'user' || m.role === 'assistant')
-      .map((m: any) => ({
-        role: m.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: String(m.content || '') }]
-      })),
-    {
-      role: 'user',
-      parts: [{ text: message }]
-    }
-  ];
+  // Gemini 3.7 Flash is GA. Google recommends the Interactions API for new
+  // applications and specifically recommends it for 3.7. We use the stateless
+  // form here because MultiChat owns thread history in localStorage.
+  const transcript = history
+    .filter((m: any) => m.role === 'user' || m.role === 'assistant')
+    .map((m: any) => `${m.role === 'assistant' ? 'Assistant' : 'User'}:\n${String(m.content || '')}`)
+    .join('\n\n');
+  const input = transcript ? `${transcript}\n\nUser:\n${message}` : message;
 
-  const targetModel = model || process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-  
-  const response = await ai.models.generateContent({
-    model: targetModel,
-    contents,
-    config: {
-      systemInstruction: systemPrompt || DEFAULT_SYSTEM_PROMPT,
-      temperature: typeof temperature === 'number' ? temperature : 0.7,
-    }
+  const resp = await fetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/interactions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify({
+      model: model || 'gemini-3.7-flash',
+      store: false,
+      system_instruction: systemPrompt,
+      input,
+      generation_config: { thinking_level: 'low' }
+    })
   });
 
-  const text = response.text || '';
-  if (!text) {
-    throw new Error('Gemini mengembalikan respons kosong.');
+  const data: any = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(`Gemini API (${resp.status}): ${data?.error?.message || resp.statusText}`);
   }
-
-  const usage = response.usageMetadata || {};
-  return {
-    text,
-    usage: {
-      prompt_tokens: usage.promptTokenCount || estimateTokens(message),
-      completion_tokens: usage.candidatesTokenCount || estimateTokens(text),
-      total_tokens: usage.totalTokenCount || (estimateTokens(message) + estimateTokens(text))
-    }
-  };
+  const text = data.output_text || data.steps?.slice?.().reverse?.().find((s: any) => s.type === 'model_output')?.content?.filter?.((c: any) => c.type === 'text')?.map?.((c: any) => c.text)?.join?.('') || '';
+  if (!text) {
+    const status = data.status ? ` status=${data.status}` : '';
+    throw new Error(`Gemini mengembalikan respons kosong.${status}`);
+  }
+  return { text, usage: data.usage_metadata || data.usageMetadata || {} };
 }
 
 async function callDola(message: string, model: string, systemPrompt: string, temperature: number, history: any[] = []) {
   const url = process.env.DOLA_API_URL;
   const apiKey = process.env.DOLA_API_KEY;
-  if (!url || !apiKey) {
-    throw new Error('Dola API belum dikonfigurasi. Isi DOLA_API_URL dan DOLA_API_KEY di pengaturan environment untuk mengaktifkan Dola.');
-  }
+  if (!url || !apiKey) throw new Error('Dola API belum dikonfigurasi. Isi DOLA_API_URL dan DOLA_API_KEY.');
   const resp = await fetchWithTimeout(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
@@ -181,7 +170,7 @@ export async function callProvider(provider: string, message: string, model: str
     case 'claude': case 'claude_1': case 'claude_2': return callAnthropic(message, model, systemPrompt, temperature, history);
     case 'qwen': return callQwen(message, model, systemPrompt, temperature, history);
     case 'dola': return callDola(message, model, systemPrompt, temperature, history);
-    case 'aistudio': return callGemini(message, model || 'gemini-2.5-flash', systemPrompt, temperature, history);
+    case 'aistudio': return callGemini(message, model || 'gemini-3.7-flash', systemPrompt, temperature, history);
     default: throw new Error(`AI Provider "${provider}" belum dikonfigurasi.`);
   }
 }

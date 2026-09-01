@@ -32,7 +32,7 @@ export const AIComparePage: React.FC<AIComparePageProps> = ({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const availableProviders: { id: PlatformId; name: string; model: string; color: string }[] = [
-    { id: 'aistudio', name: 'Google AI Studio', model: 'gemini-2.5-flash', color: 'border-blue-500/40 bg-blue-500/10 text-blue-300' },
+    { id: 'aistudio', name: 'Google AI Studio', model: 'gemini-3.7-flash', color: 'border-blue-500/40 bg-blue-500/10 text-blue-300' },
     { id: 'chatgpt', name: 'ChatGPT', model: 'gpt-4o', color: 'border-teal-500/40 bg-teal-500/10 text-teal-300' },
     { id: 'claude', name: 'Claude AI', model: 'claude-sonnet-4-6', color: 'border-amber-500/40 bg-amber-500/10 text-amber-300' },
     { id: 'dola', name: 'Dola', model: 'dola-assistant-v2', color: 'border-violet-500/40 bg-violet-500/10 text-violet-300' },

@@ -61,7 +61,7 @@ templates into normal chat responses.
 
 ### Vercel deployment
 
-The AI endpoints are implemented as real Vercel Functions under `api/ai/chat.ts` and `api/ai/compare.ts`. The previous configuration referenced these functions without actually creating them; that caused `/api/ai/chat` to fall through to the SPA with HTTP 200 and made the UI report `gagal merespons (HTTP 200)`.
+The AI endpoints are implemented as real Vercel Functions under `api/ai/chat.ts` and `api/ai/compare.ts`, with a dedicated `api/health.ts` endpoint for deployment checks. The previous configuration referenced these functions without actually creating them; that caused `/api/ai/chat` to fall through to the SPA with HTTP 200 and made the UI report `gagal merespons (HTTP 200)`.
 
 Set these environment variables in the deployment project (not in source code):
 - `GEMINI_API_KEY`
@@ -71,5 +71,9 @@ Set these environment variables in the deployment project (not in source code):
 - `DOLA_API_URL` + `DOLA_API_KEY` only for an authorized Dola gateway
 
 ### Deployment checklist
+
+Before testing the chat, open `/api/health` on the deployed domain. It must return JSON containing `"backend":"vercel-function"` (Vercel) or `"backend":"express"` (Cloud Run/Node). If it returns the app HTML instead, the backend was not deployed and `/api/ai/chat` will never work.
+
+If the frontend is intentionally hosted separately from the backend, set `VITE_API_BASE_URL` to the backend origin and enable CORS on that backend. For the bundled deployment, leave it empty so the browser calls `/api/ai/chat` on the same origin.
 
 After importing this version, configure secrets in the deployment environment. At minimum, set `GEMINI_API_KEY` for Google AI Studio. ChatGPT, Claude, and Qwen require their own provider credentials; Dola requires an authorized API/gateway because there is no generic public Dola API wired into this project.

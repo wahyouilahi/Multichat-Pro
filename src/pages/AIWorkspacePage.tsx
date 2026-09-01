@@ -39,7 +39,7 @@ interface AIWorkspacePageProps {
 }
 
 export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
-  initialProvider = 'aistudio',
+  initialProvider = 'dola',
   onNavigateToCompare,
   onSaveToPrompts,
   currentUser,
@@ -57,7 +57,7 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
     if (p === 'chatgpt_1' || p === 'chatgpt_2') return 'chatgpt';
     if (p === 'claude_1' || p === 'claude_2') return 'claude';
     if (p === 'chatgpt' || p === 'claude' || p === 'aistudio' || p === 'dola' || p === 'qwen') return p as PlatformId;
-    return 'aistudio';
+    return 'dola';
   };
 
   const normalizedInitialProvider = getNormalizedProvider(initialProvider);
@@ -75,7 +75,7 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
     const providerThreads = allThreads.filter(t => getNormalizedProvider(t.provider) === nextProvider);
     const rememberedId = selectedThreadByProvider[nextProvider];
     setActiveThreadId(rememberedId && providerThreads.some(t => t.id === rememberedId) ? rememberedId : (providerThreads[0]?.id || ''));
-    if (nextProvider === 'aistudio') setModel('gemini-2.5-flash');
+    if (nextProvider === 'aistudio') setModel('gemini-3.7-flash');
     else if (nextProvider === 'chatgpt') setModel('gpt-4o');
     else if (nextProvider === 'claude') setModel('claude-sonnet-4-6');
     else if (nextProvider === 'dola') setModel('dola-assistant-v2');
@@ -87,7 +87,7 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
     if (normalizedInitialProvider === 'claude') return 'claude-sonnet-4-6';
     if (normalizedInitialProvider === 'dola') return 'dola-assistant-v2';
     if (normalizedInitialProvider === 'qwen') return 'qwen-2.5-72b';
-    return 'gemini-2.5-flash';
+    return 'gemini-3.7-flash';
   });
   const [temperature, setTemperature] = useState<number>(0.7);
   const [systemPrompt, setSystemPrompt] = useState<string>('You are a helpful AI assistant. Follow the user’s instructions directly, answer in the user’s language, and do not introduce yourself or mention MultiChat Pro unless the user asks.');
