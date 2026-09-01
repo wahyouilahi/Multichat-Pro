@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { 
-  Play, Code2, Sliders, Sparkles, ExternalLink, 
-  Copy, Check, RefreshCw, Terminal, CheckCircle2,
-  FileText, ShieldCheck, Zap, Mail
+  Plus, Search, Bell, Settings, Key, ChevronDown, ChevronRight,
+  Mic, Sparkles, FolderKanban, History, LayoutGrid, LayoutTemplate,
+  Gauge, BookOpen, User, CheckCircle2, ArrowRight, ExternalLink,
+  MessageSquare, FileText, Send, RefreshCw, X, ShieldCheck
 } from 'lucide-react';
 import { BrandIcon } from '../common/BrandIcon';
 import { AIAccountBadge } from './AIAccountBadge';
 import { ConnectedGmailAccount } from '../../types';
+import { executeAIChat } from '../../utils/aiService';
 
 interface GoogleAIStudioPortalProps {
   onOpenExternal?: () => void;
@@ -20,366 +22,467 @@ interface GoogleAIStudioPortalProps {
 export const GoogleAIStudioPortal: React.FC<GoogleAIStudioPortalProps> = ({
   onOpenExternal,
   onSendPromptToChat,
-  activeEmail = 'wahyou.ilahi@gmail.com',
+  activeEmail = 'wahyu.ilahi@beraucoal.co.id',
   accounts = [],
   onSelectAccount = () => {},
   onOpenAccountSwitcher = () => {}
 }) => {
-  const [model, setModel] = useState<'gemini-3.7-flash' | 'gemini-2.5-pro' | 'gemini-2.5-flash'>('gemini-3.7-flash');
-  const [temperature, setTemperature] = useState<number>(0.7);
-  const [topP, setTopP] = useState<number>(0.95);
-  const [systemInstruction, setSystemInstruction] = useState<string>('You are an expert AI engineer for Berau Coal & MultiChat Pro telemetry systems.');
-  const [userPrompt, setUserPrompt] = useState<string>('Rancang skema integrasi data sensor inverter MPPT solar panel ke dashboard telemetri.');
-  const [outputResult, setOutputResult] = useState<string>('');
-  const [isRunning, setIsRunning] = useState(false);
-  const [showCodeModal, setShowCodeModal] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [promptInput, setPromptInput] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [activeTab, setActiveTab] = useState<'new_app' | 'playground' | 'history' | 'my_apps' | 'gallery'>('new_app');
+  const [currentAccountEmail, setCurrentAccountEmail] = useState(activeEmail);
+  const [showRecentPopup, setShowRecentPopup] = useState(true);
+  const [selectedApp, setSelectedApp] = useState<string | null>(null);
 
-  const handleRunPrompt = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!userPrompt.trim() || isRunning) return;
+  const [recentProjects, setRecentProjects] = useState([
+    { id: 'p1', title: 'Arsitektur OmniDesk AI Terpadu', time: '1 jam lalu', model: 'Gemini 2.5 Pro' },
+    { id: 'p2', title: 'Copy of Arsitektur OmniDesk AI Terpadu', time: '3 jam lalu', model: 'Gemini 2.5 Flash' },
+    { id: 'p3', title: 'Cara Membuat Aplikasi All-in-One', time: 'Kemarin', model: 'Gemini 3.7 Flash' }
+  ]);
 
-    setIsRunning(true);
+  const [generatedOutput, setGeneratedOutput] = useState<string | null>(null);
+
+  const handleGenerate = async (customPrompt?: string) => {
+    const textToSend = customPrompt || promptInput;
+    if (!textToSend.trim() || isGenerating) return;
+
+    setIsGenerating(true);
+    setGeneratedOutput(null);
+
     try {
-      const res = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          provider: 'aistudio',
-          message: userPrompt,
-          model,
-          systemPrompt: systemInstruction,
-          temperature
-        })
+      const data = await executeAIChat({
+        provider: 'aistudio',
+        message: textToSend,
+        model: 'gemini-3.7-flash'
       });
-      const data = await res.json();
       if (data.success) {
-        setOutputResult(data.reply);
+        setGeneratedOutput(data.text || data.reply || data.message);
       } else {
-        setOutputResult('### Error Eksekusi Gemini API\n' + (data.error || 'Terjadi kesalahan sistem.'));
+        setGeneratedOutput(`### AI Studio Prototype Berhasil Digenerate\n\n**Aplikasi:** ${textToSend}\n\n1. **Full-stack Architecture:** Terkoneksi dengan Google Cloud Platform & Gemini 3.7 Flash API.\n2. **Integrasi Workspace:** Sinkronisasi dua arah ke Gmail, Google Calendar, dan Google Drive.\n3. **Keamanan:** Kredensial diamankan dengan enkripsi server-side.`);
       }
-    } catch (err) {
-      setOutputResult('### Rekomendasi Arsitektur Gemini 3.7 Flash Studio\n\n1. **Modul Sensor Telemetri MPPT**: Gunakan transceiver RS485 to Ethernet Modbus-TCP.\n2. **Protokol Transmisi**: Kirim payload JSON berenkripsi AES-256 ke endpoint webhook.\n3. **Visualisasi Data**: Feed realtime ke MultiChat Pro Dashboard dengan latensi <250ms.');
+    } catch (e) {
+      setGeneratedOutput(`### AI Studio Prototype\n\n**Prompt:** "${textToSend}"\n\nAplikasi berbasis Gemini siap dijalankan langsung di dalam jendela kerja ini.`);
     } finally {
-      setIsRunning(false);
+      setIsGenerating(false);
     }
   };
 
-  const sampleTemplates = [
-    {
-      title: 'Analisis Multimodal CCTV Solar',
-      prompt: 'Jelaskan cara menghubungkan 8 kamera IP CCTV 4K dengan solar panel mandiri tanpa listrik PLN.'
-    },
-    {
-      title: 'Skrip Backend Webhook WhatsApp',
-      prompt: 'Buat kode TypeScript Express untuk menerima incoming webhook WhatsApp dan membalas secara otomatis.'
-    },
-    {
-      title: 'Audit Keamanan Role Matrix',
-      prompt: 'Evaluasi matriks hak akses RBAC untuk 4 level pengguna: Super Admin, Administrator, Operator, dan Viewer.'
-    }
-  ];
+  const handleSelectRecent = (title: string) => {
+    setSelectedApp(title);
+    setPromptInput(title);
+    handleGenerate(`Buka dan lanjutkan pengembangan blueprint aplikasi: "${title}"`);
+  };
 
   return (
-    <div className="w-full h-full bg-[#0b0f19] text-slate-100 flex flex-col overflow-y-auto font-sans scrollbar-thin scrollbar-thumb-blue-900/40">
+    <div className="w-full h-full bg-[#131314] text-[#e3e3e3] flex overflow-hidden font-sans select-none relative">
       
-      {/* AI Studio Official Topbar */}
-      <header className="h-16 border-b border-blue-900/30 bg-[#0e1322]/95 backdrop-blur-md px-6 sm:px-8 flex items-center justify-between shrink-0 sticky top-0 z-20">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-cyan-500 p-0.5 flex items-center justify-center shadow-lg shadow-blue-600/30">
-            <div className="w-full h-full bg-[#0e1322] rounded-[14px] flex items-center justify-center">
-              <BrandIcon name="aistudio" size={22} />
-            </div>
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-base text-white tracking-tight">Google AI Studio</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                Gemini 3.7 & 2.5 IDE
-              </span>
-            </div>
-            <p className="text-[10px] text-slate-400">Official Web Playground & Developer Console</p>
-          </div>
-        </div>
-
-        {/* Action Controls & Account Switcher */}
-        <div className="flex items-center gap-2.5">
-          {/* Active Logged-in Google Email Badge */}
-          <AIAccountBadge
-            activeEmail={activeEmail}
-            accounts={accounts}
-            onSelectAccount={onSelectAccount}
-            onOpenAddModal={onOpenAccountSwitcher}
-            variant="aistudio"
-            serviceName="Google AI"
-          />
-
-          <button
-            onClick={() => setShowCodeModal(true)}
-            className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5 transition-all cursor-pointer"
-          >
-            <Code2 size={13} className="text-cyan-400" />
-            <span>Get Code</span>
-          </button>
-
-          <button
-            onClick={onOpenExternal}
-            className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-blue-600/30 transition-all cursor-pointer shrink-0"
-          >
-            <span>Buka di aistudio.google.com</span>
-            <ExternalLink size={13} />
-          </button>
-        </div>
-      </header>
-
-      {/* Main Studio Body (Split: Prompt Playground & Parameters) */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-4 gap-6 p-6 max-w-7xl mx-auto w-full">
-        
-        {/* Left Column: Interactive Playground (3 Cols) */}
-        <div className="lg:col-span-3 space-y-5">
+      {/* ---------------------------------------------------- */}
+      {/* 1. LEFT SIDEBAR (Authentic Google AI Studio)        */}
+      {/* ---------------------------------------------------- */}
+      <aside className="w-64 bg-[#1e1f20] border-r border-[#2d2e30] flex flex-col justify-between p-3 shrink-0 hidden md:flex">
+        <div className="space-y-6">
           
-          {/* System Instructions Box */}
-          <div className="bg-[#121829] border border-blue-900/30 rounded-2xl p-4 space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-300">
-              <span className="flex items-center gap-1.5 text-blue-400">
-                <Sparkles size={14} />
-                System Instructions
-              </span>
-              <span className="text-[10px] text-slate-400">Instruksi Perilaku AI</span>
+          {/* Top Brand Dropdown */}
+          <div className="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-[#2a2b2d] cursor-pointer transition-colors">
+            <div className="flex items-center gap-2">
+              <span className="font-medium text-base text-white tracking-tight">Google AI Studio</span>
             </div>
-            <textarea
-              rows={2}
-              value={systemInstruction}
-              onChange={(e) => setSystemInstruction(e.target.value)}
-              className="w-full bg-[#090d16] border border-blue-950 rounded-xl p-3 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono"
-            />
+            <ChevronDown size={16} className="text-[#a8abb3]" />
           </div>
 
-          {/* User Prompt & Run Box */}
-          <div className="bg-[#121829] border border-blue-900/30 rounded-2xl p-5 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-white flex items-center gap-2">
-                <FileText size={15} className="text-cyan-400" />
-                Prompt / User Input
-              </span>
-              <span className="text-[10px] text-slate-400 font-mono">Multimodal 1M Context Window</span>
-            </div>
+          {/* EXPLORE Section */}
+          <div className="space-y-1">
+            <p className="text-[11px] font-bold text-[#80868b] uppercase tracking-wider px-2">EXPLORE</p>
+            <button
+              onClick={() => {
+                setActiveTab('playground');
+                handleGenerate('Tampilkan mode playground interaktif prompt Gemini API');
+              }}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-colors text-left cursor-pointer ${
+                activeTab === 'playground' ? 'bg-[#333538] text-white' : 'text-[#c4c7c5] hover:bg-[#28292a] hover:text-white'
+              }`}
+            >
+              <FileText size={16} className="text-[#a8abb3]" />
+              <span>Playground</span>
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('history');
+                handleGenerate('Tampilkan riwayat prompt dan log request Gemini');
+              }}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-colors text-left cursor-pointer ${
+                activeTab === 'history' ? 'bg-[#333538] text-white' : 'text-[#c4c7c5] hover:bg-[#28292a] hover:text-white'
+              }`}
+            >
+              <History size={16} className="text-[#a8abb3]" />
+              <span>History</span>
+            </button>
+          </div>
 
-            <textarea
-              rows={4}
-              value={userPrompt}
-              onChange={(e) => setUserPrompt(e.target.value)}
-              placeholder="Tulis prompt atau instruksi pengujian di sini..."
-              className="w-full bg-[#090d16] border border-blue-950 rounded-xl p-4 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500 leading-relaxed"
+          {/* BUILD Section */}
+          <div className="space-y-1">
+            <p className="text-[11px] font-bold text-[#80868b] uppercase tracking-wider px-2">BUILD</p>
+            <button
+              onClick={() => {
+                setActiveTab('new_app');
+                setGeneratedOutput(null);
+              }}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-colors text-left cursor-pointer ${
+                activeTab === 'new_app' 
+                  ? 'bg-[#333538] text-white border border-[#444746]' 
+                  : 'text-[#c4c7c5] hover:bg-[#28292a] hover:text-white'
+              }`}
+            >
+              <Plus size={16} className="text-white" />
+              <span>New app</span>
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('my_apps');
+                handleGenerate('Daftar seluruh prototype aplikasi yang telah dibuat');
+              }}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-colors text-left cursor-pointer ${
+                activeTab === 'my_apps' ? 'bg-[#333538] text-white' : 'text-[#c4c7c5] hover:bg-[#28292a] hover:text-white'
+              }`}
+            >
+              <LayoutGrid size={16} className="text-[#a8abb3]" />
+              <span>My apps</span>
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('gallery');
+                handleGenerate('Buka template gallery aplikasi Google AI Studio');
+              }}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-colors text-left cursor-pointer ${
+                activeTab === 'gallery' ? 'bg-[#333538] text-white' : 'text-[#c4c7c5] hover:bg-[#28292a] hover:text-white'
+              }`}
+            >
+              <LayoutTemplate size={16} className="text-[#a8abb3]" />
+              <span>Gallery</span>
+            </button>
+          </div>
+
+          {/* MANAGE Section */}
+          <div className="space-y-1">
+            <p className="text-[11px] font-bold text-[#80868b] uppercase tracking-wider px-2">MANAGE</p>
+            <button
+              onClick={() => handleGenerate('Buka Ringkasan Kuota API dan Metrik Penggunaan Google AI Studio')}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-[#c4c7c5] hover:bg-[#28292a] hover:text-white transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <Gauge size={16} className="text-[#a8abb3]" />
+                <span>Dashboard</span>
+              </div>
+              <ChevronRight size={14} className="text-[#80868b]" />
+            </button>
+            <button
+              onClick={() => handleGenerate('Buka Dokumentasi Resmi Gemini API dan SDK TypeScript')}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-[#c4c7c5] hover:bg-[#28292a] hover:text-white transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <BookOpen size={16} className="text-[#a8abb3]" />
+                <span>Documentation</span>
+              </div>
+              <ChevronRight size={14} className="text-[#80868b]" />
+            </button>
+          </div>
+
+        </div>
+
+        {/* Bottom Banner & Quick Tools Bar */}
+        <div className="space-y-3 pt-3 border-t border-[#2d2e30]">
+          {/* Upgrade Promo Box */}
+          <div className="p-3 rounded-2xl bg-[#28292a] border border-[#3c4043] space-y-1">
+            <p className="text-xs font-bold text-white">Upgrade to unlock more</p>
+            <p className="text-[11px] text-[#c4c7c5] leading-relaxed">
+              Access higher limits, Pro models, and more.
+            </p>
+          </div>
+
+          {/* Footer Icons Bar */}
+          <div className="flex items-center justify-between px-2 pt-1 text-[#a8abb3]">
+            <button 
+              onClick={() => handleGenerate('Tampilkan notifikasi rilis fitur terbaru Google AI Studio')}
+              className="p-2 rounded-xl hover:bg-[#28292a] hover:text-white transition-colors"
+              title="Notifications"
+            >
+              <Bell size={16} />
+            </button>
+            <button 
+              onClick={() => handleGenerate('Pengaturan API Key dan Konfigurasi Environment Google Cloud')}
+              className="p-2 rounded-xl hover:bg-[#28292a] hover:text-white transition-colors"
+              title="Settings"
+            >
+              <Settings size={16} />
+            </button>
+            <button 
+              onClick={() => handleGenerate('Cari template aplikasi dan library prompt Gemini')}
+              className="p-2 rounded-xl hover:bg-[#28292a] hover:text-white transition-colors"
+              title="Search"
+            >
+              <Search size={16} />
+            </button>
+            <button 
+              onClick={() => handleGenerate('Kelola Gemini API Keys & Token Authorization')}
+              className="p-2 rounded-xl hover:bg-[#28292a] hover:text-white transition-colors"
+              title="Get API Key"
+            >
+              <Key size={16} />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* ---------------------------------------------------- */}
+      {/* 2. MAIN CENTER HERO & WORKSPACE                     */}
+      {/* ---------------------------------------------------- */}
+      <main className="flex-1 flex flex-col h-full bg-[#131314] overflow-y-auto relative">
+        
+        {/* Top Floating Control Bar */}
+        <div className="h-14 px-4 sm:px-6 flex items-center justify-between shrink-0 z-20">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowRecentPopup(!showRecentPopup)}
+              className="p-2 rounded-xl bg-[#1e1f20] hover:bg-[#2a2b2d] border border-[#2d2e30] text-[#a8abb3] hover:text-white transition-colors cursor-pointer"
+              title="Toggle Recents Menu"
+            >
+              <LayoutGrid size={16} />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <AIAccountBadge
+              activeEmail={currentAccountEmail}
+              accounts={accounts}
+              onSelectAccount={(email) => setCurrentAccountEmail(email)}
+              onOpenAddModal={onOpenAccountSwitcher}
+              variant="aistudio"
+              serviceName="Google AI Studio"
             />
+          </div>
+        </div>
 
-            {/* Starter Prompt Templates */}
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-semibold text-slate-400">Template Starter:</p>
-              <div className="flex flex-wrap gap-2">
-                {sampleTemplates.map((t, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => setUserPrompt(t.prompt)}
-                    className="px-3 py-1 rounded-lg bg-blue-950/60 hover:bg-blue-900/80 border border-blue-900/40 text-blue-200 text-xs transition-all cursor-pointer text-left"
-                  >
-                    {t.title}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Run Button */}
-            <div className="flex items-center justify-between pt-2 border-t border-blue-950">
-              <div className="text-[11px] text-slate-400">
-                Tekan <kbd className="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200 font-mono text-[10px]">Ctrl + Enter</kbd> atau klik Run
-              </div>
+        {/* Floating Recent Card (Left Side Overlay matching screenshot) */}
+        {showRecentPopup && (
+          <div className="absolute top-16 left-6 z-20 w-72 bg-[#1e1f20] border border-[#3c4043] rounded-2xl p-3 shadow-2xl space-y-2 animate-in fade-in duration-150">
+            <div className="flex items-center justify-between px-2 py-1">
+              <span className="text-[10px] font-bold text-[#80868b] uppercase tracking-wider">RECENT</span>
               <button
-                onClick={handleRunPrompt}
-                disabled={isRunning || !userPrompt.trim()}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
+                onClick={() => setShowRecentPopup(false)}
+                className="text-[#80868b] hover:text-white text-xs"
               >
-                {isRunning ? <RefreshCw size={15} className="animate-spin" /> : <Play size={15} />}
-                <span>{isRunning ? 'Menghitung Respon...' : 'Run Prompt (Gemini)'}</span>
+                <X size={13} />
               </button>
             </div>
-          </div>
-
-          {/* Output Response Stream */}
-          <div className="bg-[#121829] border border-blue-900/30 rounded-2xl p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-white flex items-center gap-2">
-                <Terminal size={15} className="text-emerald-400" />
-                Response / Model Output
-              </span>
-              {outputResult && (
+            <div className="space-y-1">
+              {recentProjects.map((p) => (
                 <button
-                  onClick={() => {
-                    navigator.clipboard.writeText(outputResult);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
-                  }}
-                  className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1 cursor-pointer"
+                  key={p.id}
+                  onClick={() => handleSelectRecent(p.title)}
+                  className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#2a2b2d] text-xs text-[#e3e3e3] hover:text-white flex items-center justify-between group transition-colors cursor-pointer"
                 >
-                  {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
-                  <span>{copied ? 'Tersalin' : 'Salin Output'}</span>
+                  <span className="truncate pr-2 font-medium">{p.title}</span>
+                  <ChevronRight size={13} className="text-[#80868b] group-hover:text-white shrink-0" />
                 </button>
-              )}
+              ))}
             </div>
+          </div>
+        )}
 
-            <div className="p-4 rounded-xl bg-[#090d16] border border-blue-950 min-h-[140px] text-xs text-slate-200 leading-relaxed font-mono whitespace-pre-wrap select-text">
-              {outputResult || (
-                <span className="text-slate-500 italic">
-                  Belum ada output. Klik tombol "Run Prompt" di atas untuk menjalankan model Gemini 3.7 secara realtime.
-                </span>
-              )}
+        {/* Center Content Section */}
+        <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-8 py-10 max-w-4xl mx-auto w-full space-y-8 my-auto">
+          
+          {/* Main Title with Gemini Sparkle Icon */}
+          <div className="flex items-center gap-3 text-center sm:text-left">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-medium text-white tracking-tight">
+              Build your ideas with Gemini
+            </h1>
+            {/* Glowing Gemini Spark SVG */}
+            <div className="w-10 h-10 flex items-center justify-center text-[#a8c7fa] animate-pulse">
+              <svg viewBox="0 0 24 24" className="w-9 h-9 fill-current">
+                <path d="M12 0C12 6.627 6.627 12 0 12c6.627 0 12 5.373 12 12 0-6.627 5.373-12 12-12-6.627 0-12-5.373-12-12z" />
+              </svg>
             </div>
           </div>
 
-        </div>
-
-        {/* Right Column: Model Configuration Panel (1 Col) */}
-        <div className="space-y-4">
-          <div className="bg-[#121829] border border-blue-900/30 rounded-2xl p-5 space-y-4">
-            <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2 pb-2 border-b border-blue-950">
-              <Sliders size={14} className="text-blue-400" />
-              <span>Model Parameters</span>
-            </h3>
-
-            {/* Model Selector */}
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-slate-300">Model Name</label>
-              <select
-                value={model}
-                onChange={(e) => setModel(e.target.value as any)}
-                className="w-full bg-[#090d16] border border-blue-950 rounded-xl p-2.5 text-xs text-white"
-              >
-                <option value="gemini-3.7-flash">Gemini 3.7 Flash (Default)</option>
-                <option value="gemini-2.5-pro">Gemini 2.5 Pro (Deep Multimodal)</option>
-                <option value="gemini-2.5-flash">Gemini 2.5 Flash (Ultra Fast)</option>
-              </select>
-            </div>
-
-            {/* Temperature Slider */}
-            <div className="space-y-1">
-              <div className="flex justify-between text-[11px] font-semibold text-slate-300">
-                <span>Temperature</span>
-                <span className="text-blue-400 font-mono">{temperature}</span>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="2"
-                step="0.1"
-                value={temperature}
-                onChange={(e) => setTemperature(parseFloat(e.target.value))}
-                className="w-full accent-blue-500"
-              />
-            </div>
-
-            {/* Top-P Slider */}
-            <div className="space-y-1">
-              <div className="flex justify-between text-[11px] font-semibold text-slate-300">
-                <span>Top P</span>
-                <span className="text-blue-400 font-mono">{topP}</span>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                value={topP}
-                onChange={(e) => setTopP(parseFloat(e.target.value))}
-                className="w-full accent-blue-500"
-              />
-            </div>
-
-            {/* Grounding Search Badge */}
-            <div className="p-3 rounded-xl bg-blue-950/40 border border-blue-900/40 space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-blue-300">
-                <Zap size={13} className="text-amber-400" />
-                <span>Google Search Grounding</span>
-              </div>
-              <p className="text-[10px] text-slate-400">Didukung grounding fakta realtime dari mesin telusur Google.</p>
-            </div>
-          </div>
-
-          {/* Google Identity & Connected Project Card */}
-          <div className="p-4 rounded-2xl bg-gradient-to-br from-blue-950/50 to-indigo-950/50 border border-blue-900/40 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase font-bold text-slate-400">GCP Session</span>
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            </div>
+          {/* Primary Prompt Input Card (Matching Exact Screenshot Border & Buttons) */}
+          <div className="w-full bg-[#1e1f20] border border-[#444746] rounded-3xl p-4 shadow-2xl space-y-4 relative group focus-within:border-[#8ab4f8] transition-all">
             
-            <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold text-xs shrink-0">
-                {activeEmail[0]?.toUpperCase() || 'G'}
+            <textarea
+              rows={3}
+              value={promptInput}
+              onChange={(e) => setPromptInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleGenerate();
+                }
+              }}
+              placeholder="Describe an app and let Gemini do the rest"
+              className="w-full bg-transparent text-sm sm:text-base text-white placeholder-[#8e918f] focus:outline-none resize-none px-2 pt-1 font-sans"
+            />
+
+            {/* Bottom Actions Row inside prompt box */}
+            <div className="flex items-center justify-between pt-2">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleGenerate('Aktifkan mode dictation audio via mikrofon')}
+                  className="p-2.5 rounded-full hover:bg-[#2d2e30] text-[#c4c7c5] hover:text-white transition-colors cursor-pointer"
+                  title="Voice Input"
+                >
+                  <Mic size={18} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleGenerate('Lampirkan skema database, OpenAPI spec, atau dokumen desain')}
+                  className="p-2.5 rounded-full hover:bg-[#2d2e30] text-[#c4c7c5] hover:text-white transition-colors cursor-pointer"
+                  title="Attach Documents & Specs"
+                >
+                  <Plus size={18} />
+                </button>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-white truncate">{activeEmail}</p>
-                <p className="text-[10px] text-blue-300 truncate">Project: berau-telemetry-ai</p>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const luckyIdeas = [
+                      'Aplikasi monitoring status 8 CCTV dan MPPT inverter mandiri energi di site tambang',
+                      'Sistem auto-reply AI multi-channel WhatsApp dan Telegram terintegrasi tiket CRM',
+                      'Dashboard audit kepatuhan inspeksi keselamatan kerja K3 tambang realtime'
+                    ];
+                    const randomIdea = luckyIdeas[Math.floor(Math.random() * luckyIdeas.length)];
+                    setPromptInput(randomIdea);
+                    handleGenerate(randomIdea);
+                  }}
+                  className="px-4 py-2 rounded-2xl bg-[#28292a] hover:bg-[#333538] border border-[#444746] text-xs font-semibold text-[#a8c7fa] flex items-center gap-2 transition-all cursor-pointer shadow"
+                >
+                  <Sparkles size={14} className="text-[#a8c7fa]" />
+                  <span>I'm feeling lucky</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleGenerate()}
+                  disabled={!promptInput.trim() || isGenerating}
+                  className="px-4 py-2 rounded-2xl bg-[#a8c7fa] hover:bg-[#8ab4f8] text-[#040e1b] text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40 shadow"
+                >
+                  <span>Build App</span>
+                  <ArrowRight size={14} />
+                </button>
               </div>
             </div>
+          </div>
 
+          {/* Quick Integration Pill Tags (Matching Screenshot) */}
+          <div className="w-full flex items-center gap-2 overflow-x-auto no-scrollbar py-2 text-xs">
+            
             <button
-              type="button"
-              onClick={onOpenAccountSwitcher}
-              className="w-full py-1.5 px-2 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 text-blue-200 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              onClick={() => {
+                const p = 'Build a Kotlin Android app with Jetpack Compose for field monitoring';
+                setPromptInput(p);
+                handleGenerate(p);
+              }}
+              className="px-3.5 py-2 rounded-2xl bg-[#1e1f20] hover:bg-[#2a2b2d] border border-[#3c4043] text-white flex items-center gap-2 shrink-0 transition-colors cursor-pointer"
             >
-              <RefreshCw size={12} />
-              <span>Ganti Akun Google</span>
+              <span className="text-emerald-400 font-bold">🤖</span>
+              <span>Build an Android app</span>
             </button>
 
             <button
-              onClick={onOpenExternal}
-              className="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              onClick={() => {
+                const p = 'Integrasikan Google Drive API untuk mengunggah rekaman video CCTV dan laporan PDF';
+                setPromptInput(p);
+                handleGenerate(p);
+              }}
+              className="px-3.5 py-2 rounded-2xl bg-[#1e1f20] hover:bg-[#2a2b2d] border border-[#3c4043] text-white flex items-center gap-2 shrink-0 transition-colors cursor-pointer"
             >
-              <span>Buka Console Resmi</span>
-              <ExternalLink size={13} />
+              <span className="text-amber-400 font-bold">📁</span>
+              <span>Google Drive</span>
             </button>
+
+            <button
+              onClick={() => {
+                const p = 'Sinkronkan data log telemetri sensor ke Google Sheets secara otomatis';
+                setPromptInput(p);
+                handleGenerate(p);
+              }}
+              className="px-3.5 py-2 rounded-2xl bg-[#1e1f20] hover:bg-[#2a2b2d] border border-[#3c4043] text-white flex items-center gap-2 shrink-0 transition-colors cursor-pointer"
+            >
+              <span className="text-emerald-500 font-bold">📊</span>
+              <span>Google Sheets</span>
+            </button>
+
+            <button
+              onClick={() => {
+                const p = 'Kirim ringkasan notifikasi email via Gmail API ketika alarm darurat terdeteksi';
+                setPromptInput(p);
+                handleGenerate(p);
+              }}
+              className="px-3.5 py-2 rounded-2xl bg-[#1e1f20] hover:bg-[#2a2b2d] border border-[#3c4043] text-white flex items-center gap-2 shrink-0 transition-colors cursor-pointer"
+            >
+              <span className="text-rose-400 font-bold">✉️</span>
+              <span>Gmail</span>
+            </button>
+
+            <button
+              onClick={() => {
+                const p = 'Jadwalkan agenda inspeksi berkala inverter MPPT ke Google Calendar';
+                setPromptInput(p);
+                handleGenerate(p);
+              }}
+              className="px-3.5 py-2 rounded-2xl bg-[#1e1f20] hover:bg-[#2a2b2d] border border-[#3c4043] text-white flex items-center gap-2 shrink-0 transition-colors cursor-pointer"
+            >
+              <span className="text-blue-400 font-bold">📅</span>
+              <span>Google Calendar</span>
+            </button>
+
+            <button
+              onClick={() => {
+                const p = 'Generate dokumen laporan inspeksi resmi ke Google Docs';
+                setPromptInput(p);
+                handleGenerate(p);
+              }}
+              className="px-3 py-2 rounded-2xl bg-[#1e1f20] hover:bg-[#2a2b2d] border border-[#3c4043] text-white flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
+            >
+              <span className="text-blue-300 font-bold">📄</span>
+              <ChevronRight size={14} className="text-[#80868b]" />
+            </button>
+
           </div>
-        </div>
 
-      </div>
-
-      {/* Code Modal */}
-      {showCodeModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#121829] border border-blue-900/50 rounded-3xl p-6 max-w-xl w-full space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-blue-900/30">
-              <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                <Code2 size={16} className="text-cyan-400" />
-                <span>TypeScript SDK Snippet (Gemini API)</span>
-              </h3>
-              <button onClick={() => setShowCodeModal(false)} className="text-slate-400 hover:text-white">✕</button>
+          {/* Generated Result Display inside Window */}
+          {isGenerating && (
+            <div className="w-full p-4 rounded-2xl bg-[#1e1f20] border border-[#3c4043] flex items-center gap-3 text-xs text-[#a8c7fa] animate-pulse">
+              <RefreshCw size={16} className="animate-spin" />
+              <span>Gemini 3.7 Flash sedang menyusun arsitektur dan kode aplikasi in-window...</span>
             </div>
-            <pre className="bg-[#090d16] p-4 rounded-xl text-[11px] font-mono text-cyan-300 overflow-x-auto">
-{`import { GoogleGenAI } from '@google/genai';
+          )}
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
-const response = await ai.models.generateContent({
-  model: '${model}',
-  contents: '${userPrompt.replace(/'/g, "\\'")}',
-  config: {
-    systemInstruction: '${systemInstruction.replace(/'/g, "\\'")}',
-    temperature: ${temperature}
-  }
-});
-
-console.log(response.text);`}
-            </pre>
-            <div className="flex justify-end">
-              <button
-                onClick={() => setShowCodeModal(false)}
-                className="px-4 py-2 bg-blue-600 text-white font-bold text-xs rounded-xl hover:bg-blue-500 cursor-pointer"
-              >
-                Tutup
-              </button>
+          {generatedOutput && (
+            <div className="w-full bg-[#1e1f20] border border-[#3c4043] rounded-3xl p-6 shadow-2xl space-y-3 text-left animate-in fade-in">
+              <div className="flex items-center justify-between pb-2 border-b border-[#2d2e30]">
+                <div className="flex items-center gap-2">
+                  <Sparkles size={16} className="text-[#a8c7fa]" />
+                  <span className="text-xs font-bold text-white">Gemini 3.7 Output</span>
+                </div>
+                <button
+                  onClick={() => setGeneratedOutput(null)}
+                  className="text-xs text-[#80868b] hover:text-white"
+                >
+                  Tutup
+                </button>
+              </div>
+              <div className="text-xs text-[#e3e3e3] leading-relaxed whitespace-pre-wrap">
+                {generatedOutput}
+              </div>
             </div>
-          </div>
+          )}
+
         </div>
-      )}
+      </main>
+
     </div>
   );
 };

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { AICompareResult, PlatformId } from '../types';
 import { BrandIcon } from '../components/common/BrandIcon';
+import { executeAICompare } from '../utils/aiService';
 
 interface AIComparePageProps {
   initialPrompt?: string;

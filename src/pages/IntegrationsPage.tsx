@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { 
   Plus, Settings2, ShieldCheck, AlertCircle, RefreshCw, 
-  QrCode, Key, Lock, CheckCircle2, X, ExternalLink, Sparkles
+  QrCode, Key, Lock, CheckCircle2, X, ExternalLink, Sparkles,
+  Scan, Smartphone, Camera
 } from 'lucide-react';
 import { IntegrationAccount, PlatformId } from '../types';
 import { BrandIcon } from '../components/common/BrandIcon';
+import { BarcodeScannerModal } from '../components/common/BarcodeScannerModal';
 
 interface IntegrationsPageProps {
   integrations: IntegrationAccount[];
@@ -18,7 +20,7 @@ export const IntegrationsPage: React.FC<IntegrationsPageProps> = ({
   onUpdateIntegrationDetails
 }) => {
   const [activeModalId, setActiveModalId] = useState<PlatformId | null>(null);
-  const [qrCountdown, setQrCountdown] = useState<number>(30);
+  const [activeBarcodeModalIntegration, setActiveBarcodeModalIntegration] = useState<IntegrationAccount | null>(null);
   const [inputSecret, setInputSecret] = useState<string>('');
   const [inputPhone, setInputPhone] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -42,13 +44,8 @@ export const IntegrationsPage: React.FC<IntegrationsPageProps> = ({
     }
   };
 
-  const handleSimulateQRScan = (id: PlatformId) => {
-    triggerToast('QR Code verified! Connecting instance...');
-    setTimeout(() => {
-      onToggleConnection(id);
-      setActiveModalId(null);
-      triggerToast('Connected successfully!');
-    }, 1200);
+  const handleOpenBarcodeScanner = (integration: IntegrationAccount) => {
+    setActiveBarcodeModalIntegration(integration);
   };
 
   const handleSavePhone = (id: PlatformId) => {
@@ -58,7 +55,7 @@ export const IntegrationsPage: React.FC<IntegrationsPageProps> = ({
       lastActive: 'Just now'
     });
     setActiveModalId(null);
-    triggerToast(`Nomor WhatsApp berhasil diperbarui: ${inputPhone.trim()}`);
+    triggerToast(`Nomor kontak berhasil diperbarui: ${inputPhone.trim()}`);
   };
 
   const handleSaveSecret = (id: PlatformId) => {
@@ -70,6 +67,15 @@ export const IntegrationsPage: React.FC<IntegrationsPageProps> = ({
     setInputSecret('');
     setActiveModalId(null);
     triggerToast('Encrypted credential saved with AES-256-GCM');
+  };
+
+  const handleSimulateQRScan = (id: PlatformId) => {
+    onUpdateIntegrationDetails(id, {
+      lastActive: 'Just now'
+    });
+    onToggleConnection(id);
+    setActiveModalId(null);
+    triggerToast('Perangkat berhasil terhubung via QR Code Scan!');
   };
 
   return (
@@ -160,24 +166,35 @@ export const IntegrationsPage: React.FC<IntegrationsPageProps> = ({
                   </div>
                 </div>
 
-                <div className="mt-5 pt-3 border-t border-slate-800/80 flex items-center gap-2">
-                  <button
-                    onClick={() => onToggleConnection(item.id)}
-                    className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${
-                      isConnected 
-                        ? 'bg-slate-800 text-slate-300 hover:bg-rose-900/30 hover:text-rose-400 hover:border hover:border-rose-500/30' 
-                        : 'bg-blue-600 hover:bg-blue-500 text-white'
-                    }`}
-                  >
-                    {isConnected ? 'Disconnect' : 'Connect'}
-                  </button>
+                <div className="mt-5 pt-3 border-t border-slate-800/80 flex flex-col gap-2">
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => onToggleConnection(item.id)}
+                      className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        isConnected 
+                          ? 'bg-slate-800 text-slate-300 hover:bg-rose-900/30 hover:text-rose-400 hover:border hover:border-rose-500/30' 
+                          : 'bg-blue-600 hover:bg-blue-500 text-white shadow-md'
+                      }`}
+                    >
+                      {isConnected ? 'Putuskan (Disconnect)' : 'Hubungkan (Connect)'}
+                    </button>
 
+                    <button
+                      onClick={() => handleOpenModal(item.id)}
+                      className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                      title="Pengaturan Kredensial"
+                    >
+                      <Settings2 size={16} />
+                    </button>
+                  </div>
+
+                  {/* Universal Barcode & QR Scanner Trigger for All Chat Apps */}
                   <button
-                    onClick={() => handleOpenModal(item.id)}
-                    className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
-                    title="Configure Integration"
+                    onClick={() => handleOpenBarcodeScanner(item)}
+                    className="w-full py-1.5 px-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                   >
-                    <Settings2 size={16} />
+                    <QrCode size={13} className="text-emerald-400" />
+                    <span>Pindai Barcode / QR Code</span>
                   </button>
                 </div>
               </div>
@@ -383,6 +400,19 @@ export const IntegrationsPage: React.FC<IntegrationsPageProps> = ({
           </div>
         </div>
       )}
+
+      {/* Universal Barcode & QR Scanner Modal */}
+      <BarcodeScannerModal
+        isOpen={!!activeBarcodeModalIntegration}
+        onClose={() => setActiveBarcodeModalIntegration(null)}
+        integration={activeBarcodeModalIntegration}
+        onConnect={(id) => {
+          onToggleConnection(id);
+          setActiveBarcodeModalIntegration(null);
+        }}
+        onUpdateDetails={onUpdateIntegrationDetails}
+        onShowToast={triggerToast}
+      />
 
       </div>
     </div>

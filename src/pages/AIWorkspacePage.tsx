@@ -14,6 +14,7 @@ import { ROLE_METADATA } from '../utils/rbac';
 import { GmailAccountSwitcherModal } from '../components/gmail/GmailAccountSwitcherModal';
 import { BrandIcon } from '../components/common/BrandIcon';
 import { AIAccountBadge } from '../components/ai-portals/AIAccountBadge';
+import { executeAIChat } from '../utils/aiService';
 
 // Official Website Portal Components
 import { DolaWebPortal } from '../components/ai-portals/DolaWebPortal';
@@ -228,35 +229,29 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
       setLocalThreads(prev => [updatedThread, ...prev.filter(t => t.id !== targetThread?.id)]);
     }
     setActiveThreadId(targetThread.id);
-
     setIsGenerating(true);
 
     try {
-      const response = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          provider: activeProvider,
-          message: textToSend,
-          model,
-          systemPrompt,
-          temperature,
-          webSearch: qwenWebSearch,
-          deepThinking: qwenDeepThinking
-        })
+      const resData = await executeAIChat({
+        provider: activeProvider,
+        message: textToSend,
+        model,
+        systemPrompt,
+        temperature,
+        webSearch: qwenWebSearch,
+        deepThinking: qwenDeepThinking
       });
 
-      const data = await response.json();
-      if (data.success) {
+      if (resData.success) {
         const assistantMsg: AIMessage = {
           id: `msg_a_${Date.now()}`,
           role: 'assistant',
-          content: data.reply,
+          content: resData.text || resData.reply || resData.message,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           provider: activeProvider,
-          model: data.model || model,
-          tokenUsage: data.usage || { promptTokens: 45, completionTokens: 210, totalTokens: 255 },
-          durationMs: data.durationMs || 980
+          model: resData.model || model,
+          tokenUsage: resData.tokenUsage || { promptTokens: 45, completionTokens: 210, totalTokens: 255 },
+          durationMs: resData.durationMs || 980
         };
 
         const finalizedThread: AIThread = {
@@ -270,10 +265,10 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
           setLocalThreads(prev => prev.map(t => t.id === targetThread.id ? finalizedThread : t));
         }
       } else {
-        triggerToast('Error merespons: ' + (data.error || 'Server error'));
+        triggerToast('Error merespons: AI server error');
       }
     } catch (err: any) {
-      triggerToast('Gagal menghubungi engine AI.');
+      triggerToast('Gagal memproses respons AI.');
     } finally {
       setIsGenerating(false);
     }
@@ -428,106 +423,8 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
         </div>
       )}
 
-      {/* Top Universal Window / Browser Chrome Bar */}
-      <div className="h-14 px-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between z-20 shrink-0">
-        
-        {/* Left: Window Traffic Dots & AI Engine Tabs */}
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="hidden sm:flex items-center gap-1.5 pr-2 border-r border-slate-800">
-            <span className="w-3 h-3 rounded-full bg-rose-500/80 hover:bg-rose-500 transition-colors cursor-pointer" />
-            <span className="w-3 h-3 rounded-full bg-amber-500/80 hover:bg-amber-500 transition-colors cursor-pointer" />
-            <span className="w-3 h-3 rounded-full bg-emerald-500/80 hover:bg-emerald-500 transition-colors cursor-pointer" />
-          </div>
-
-          {/* AI Switcher Navigation Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto py-1 scrollbar-none">
-            {providerList.map((p) => {
-              const isSelected = activeProvider === p.id;
-              return (
-                <button
-                  key={p.id}
-                  onClick={() => handleProviderChange(p.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
-                    isSelected 
-                      ? 'bg-slate-800 text-white shadow-md border border-slate-700' 
-                      : 'bg-slate-900/60 border border-slate-800/80 text-slate-400 hover:text-slate-200 hover:bg-slate-900'
-                  }`}
-                  id={`tab-ai-${p.id}`}
-                >
-                  <BrandIcon name={p.id} size={16} />
-                  <span>{p.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Center/Right: Realistic Browser Address Bar */}
-        <div className="hidden md:flex items-center flex-1 max-w-md mx-4">
-          <div className="w-full bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-1.5 flex items-center gap-2 text-xs font-mono text-slate-300">
-            <Lock size={12} className="text-emerald-400 shrink-0" />
-            <span className="text-slate-500">https://</span>
-            <span className="text-white font-semibold truncate">
-              {meta.officialUrl.replace('https://', '')}
-            </span>
-            <span className="ml-auto text-[10px] text-emerald-400 font-bold px-1.5 py-0.2 rounded bg-emerald-500/10 shrink-0">
-              OFFICIAL
-            </span>
-          </div>
-        </div>
-
-        {/* Right Actions: View Mode Switcher, Account Badge & Direct Open */}
-        <div className="flex items-center gap-2 shrink-0">
-          
-          {/* Universal Active Account Badge for the selected AI window */}
-          <AIAccountBadge
-            activeEmail={activeGmailEmail}
-            accounts={gmailAccounts}
-            onSelectAccount={onSelectGmailAccount}
-            onOpenAddModal={() => setIsGmailModalOpen(true)}
-            variant={activeProvider}
-            serviceName={meta.name}
-          />
-
-          {/* Toggle Website Mode vs MultiChat API Mode */}
-          <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-0.5">
-            <button
-              onClick={() => setViewMode('website')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                viewMode === 'website' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'
-              }`}
-              title="Tampilan Website Resmi Default"
-            >
-              <Globe size={13} />
-              <span className="hidden sm:inline">Website Default</span>
-            </button>
-            <button
-              onClick={() => setViewMode('chat')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                viewMode === 'chat' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'
-              }`}
-              title="MultiChat Enterprise API Workspace"
-            >
-              <MessageSquare size={13} />
-              <span className="hidden sm:inline">MultiChat Stream</span>
-            </button>
-          </div>
-
-          {/* Open in Dedicated Official Website */}
-          <button
-            onClick={() => handleOpenExternalWebsite(activeProvider)}
-            className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-200 hover:text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
-            title={`Buka situs ${meta.name} di tab baru`}
-            id={`btn-open-website-${activeProvider}`}
-          >
-            <span className="hidden lg:inline">Tab Baru</span>
-            <ExternalLink size={13} className="text-blue-400" />
-          </button>
-        </div>
-      </div>
-
-      {/* Main Workspace Body */}
-      <div className="flex-1 flex overflow-hidden relative">
+      {/* Main Workspace Body (Full Window without artificial browser bar) */}
+      <div className="flex-1 flex overflow-hidden relative w-full h-full">
         
         {/* VIEW 1: OFFICIAL WEBSITE WINDOW (Default Active View for any AI engine clicked!) */}
         {viewMode === 'website' ? (

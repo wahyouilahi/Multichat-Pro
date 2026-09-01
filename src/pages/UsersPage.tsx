@@ -278,69 +278,94 @@ export const UsersPage: React.FC<UsersPageProps> = ({
           </div>
         </div>
 
-        {/* Live Role Simulation Switcher Banner */}
-        <div className="bg-gradient-to-r from-slate-900 via-slate-900/90 to-blue-950/40 border border-slate-800 p-4 sm:p-5 rounded-3xl space-y-4 shadow-xl">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
+        {/* Live Role Simulation Switcher Banner (Restricted to Super Admin Only) */}
+        {currentUser.role === 'super_admin' ? (
+          <div className="bg-gradient-to-r from-slate-900 via-slate-900/90 to-blue-950/40 border border-slate-800 p-4 sm:p-5 rounded-3xl space-y-4 shadow-xl">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-black text-sm shadow-md">
+                  {currentUser.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-white">Sesi Login Aktif: {currentUser.name}</span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-md font-semibold border ${ROLE_METADATA[currentUser.role].badgeBg} ${ROLE_METADATA[currentUser.role].badgeText} ${ROLE_METADATA[currentUser.role].badgeBorder}`}>
+                      {ROLE_METADATA[currentUser.role].badgeLabel}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    Username: <span className="font-mono text-slate-300">@{currentUser.username}</span> • {currentUser.email}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <Fingerprint size={16} className="text-emerald-400 shrink-0" />
+                <span>Simulasikan login instan ke level lain (Khusus Super Admin):</span>
+              </div>
+            </div>
+
+            {/* Quick Switch Role Buttons */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {users.map(u => {
+                const isCurrent = u.id === currentUser.id;
+                const meta = ROLE_METADATA[u.role];
+                return (
+                  <button
+                    key={u.id}
+                    onClick={() => {
+                      onSwitchUser(u);
+                      triggerToast(`Beralih sesi login ke: ${u.name} (${meta.label})`);
+                    }}
+                    className={`p-3 rounded-2xl border text-left transition-all relative overflow-hidden cursor-pointer ${
+                      isCurrent 
+                        ? `${meta.badgeBorder} bg-slate-900 shadow-md ring-2 ring-blue-500/40` 
+                        : 'border-slate-800 bg-slate-950/60 hover:bg-slate-900/80 hover:border-slate-700'
+                    }`}
+                    id={`btn-simulate-switch-${u.role}`}
+                  >
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${meta.badgeBg} ${meta.badgeText}`}>
+                        {meta.label}
+                      </span>
+                      {isCurrent && (
+                        <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-1.5 py-0.5 rounded-full flex items-center gap-1">
+                          <Check size={10} /> Aktif
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-bold text-white truncate">{u.name}</p>
+                    <p className="text-[10px] text-slate-400 font-mono truncate">@{u.username}</p>
+                    <p className="text-[9px] text-slate-500 truncate mt-1">{meta.accessSummary}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div className="bg-slate-900/80 border border-slate-800 p-4 sm:p-5 rounded-3xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-black text-sm shadow-md">
-                {currentUser.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
+              <div className="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+                <Lock size={20} />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-white">Sesi Login Aktif: {currentUser.name}</span>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-md font-semibold border ${ROLE_METADATA[currentUser.role].badgeBg} ${ROLE_METADATA[currentUser.role].badgeText} ${ROLE_METADATA[currentUser.role].badgeBorder}`}>
-                    {ROLE_METADATA[currentUser.role].badgeLabel}
+                <h3 className="text-xs font-bold text-white flex items-center gap-2">
+                  <span>Proteksi Hak Akses Pengguna Terisolasi</span>
+                  <span className="text-[10px] bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded border border-amber-500/20 font-normal">
+                    {ROLE_METADATA[currentUser.role].label}
                   </span>
-                </div>
-                <p className="text-[11px] text-slate-400">
-                  Username: <span className="font-mono text-slate-300">@{currentUser.username}</span> • {currentUser.email}
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Sesuai kebijakan keamanan sistem, hanya <strong>Super Admin</strong> yang memiliki wewenang untuk beralih identitas akun, melihat password, atau memodifikasi pengaturan pengguna lain.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <Fingerprint size={16} className="text-emerald-400 shrink-0" />
-              <span>Simulasikan login instan ke level lain untuk menguji batasan hak akses:</span>
+            <div className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-slate-400 font-mono">
+              Login Aktif: @{currentUser.username}
             </div>
           </div>
-
-          {/* Quick Switch Role Buttons */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {users.map(u => {
-              const isCurrent = u.id === currentUser.id;
-              const meta = ROLE_METADATA[u.role];
-              return (
-                <button
-                  key={u.id}
-                  onClick={() => {
-                    onSwitchUser(u);
-                    triggerToast(`Beralih sesi login ke: ${u.name} (${meta.label})`);
-                  }}
-                  className={`p-3 rounded-2xl border text-left transition-all relative overflow-hidden cursor-pointer ${
-                    isCurrent 
-                      ? `${meta.badgeBorder} bg-slate-900 shadow-md ring-2 ring-blue-500/40` 
-                      : 'border-slate-800 bg-slate-950/60 hover:bg-slate-900/80 hover:border-slate-700'
-                  }`}
-                  id={`btn-simulate-switch-${u.role}`}
-                >
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${meta.badgeBg} ${meta.badgeText}`}>
-                      {meta.label}
-                    </span>
-                    {isCurrent && (
-                      <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-1.5 py-0.5 rounded-full flex items-center gap-1">
-                        <Check size={10} /> Aktif
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs font-bold text-white truncate">{u.name}</p>
-                  <p className="text-[10px] text-slate-400 font-mono truncate">@{u.username}</p>
-                  <p className="text-[9px] text-slate-500 truncate mt-1">{meta.accessSummary}</p>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        )}
 
         {/* Metric Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -573,34 +598,41 @@ export const UsersPage: React.FC<UsersPageProps> = ({
                             {/* Password & Credential */}
                             <td className="py-3.5 px-4">
                               <div className="flex items-center gap-2">
-                                <div className="bg-slate-950 px-2 py-1 rounded-lg border border-slate-800 font-mono text-[11px] text-slate-300">
-                                  {user.password ? (
-                                    <span>••••••••</span>
-                                  ) : (
-                                    <span className="text-slate-500">Terenkripsi</span>
-                                  )}
-                                </div>
+                                {currentUser.role === 'super_admin' || isCurrent ? (
+                                  <>
+                                    <div className="bg-slate-950 px-2 py-1 rounded-lg border border-slate-800 font-mono text-[11px] text-slate-300">
+                                      {user.password ? (
+                                        <span>••••••••</span>
+                                      ) : (
+                                        <span className="text-slate-500">Terenkripsi</span>
+                                      )}
+                                    </div>
 
-                                {(currentUser.role === 'super_admin' || (currentUser.role === 'admin' && canManage) || isCurrent) && (
-                                  <button
-                                    onClick={() => {
-                                      setSelectedUser(user);
-                                      setNewPassword('');
-                                      setConfirmPassword('');
-                                      setIsPasswordModalOpen(true);
-                                    }}
-                                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
-                                    title="Ubah / Reset Password"
-                                  >
-                                    <Key size={13} />
-                                  </button>
+                                    <button
+                                      onClick={() => {
+                                        setSelectedUser(user);
+                                        setNewPassword('');
+                                        setConfirmPassword('');
+                                        setIsPasswordModalOpen(true);
+                                      }}
+                                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                                      title={isCurrent ? "Ubah Password Anda" : "Reset Password Pengguna"}
+                                    >
+                                      <Key size={13} />
+                                    </button>
+                                  </>
+                                ) : (
+                                  <div className="bg-slate-950/70 px-2.5 py-1 rounded-lg border border-slate-800/80 text-[10px] text-slate-500 flex items-center gap-1.5 font-sans">
+                                    <Lock size={11} className="text-amber-400/80" />
+                                    <span>Terkunci (Super Admin Only)</span>
+                                  </div>
                                 )}
                               </div>
                             </td>
 
                             {/* Status Toggle */}
                             <td className="py-3.5 px-4">
-                              {canManage && !isCurrent ? (
+                              {currentUser.role === 'super_admin' && !isCurrent ? (
                                 <button
                                   onClick={() => {
                                     const nextStatus: UserStatus = user.status === 'active' ? 'suspended' : 'active';
@@ -641,8 +673,8 @@ export const UsersPage: React.FC<UsersPageProps> = ({
                             <td className="py-3.5 px-4 text-right">
                               <div className="flex items-center justify-end gap-1.5">
                                 
-                                {/* Simulate Login as This User */}
-                                {!isCurrent && (
+                                {/* Simulate Login as This User (Strictly Super Admin Only) */}
+                                {currentUser.role === 'super_admin' && !isCurrent && (
                                   <button
                                     onClick={() => {
                                       onSwitchUser(user);
@@ -655,8 +687,8 @@ export const UsersPage: React.FC<UsersPageProps> = ({
                                   </button>
                                 )}
 
-                                {/* Edit User Profile & Role */}
-                                {canManage && (
+                                {/* Edit User Profile (Super Admin or Self) */}
+                                {(currentUser.role === 'super_admin' || isCurrent) && (
                                   <button
                                     onClick={() => {
                                       setSelectedUser(user);
@@ -672,14 +704,14 @@ export const UsersPage: React.FC<UsersPageProps> = ({
                                       setIsEditModalOpen(true);
                                     }}
                                     className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
-                                    title="Edit Informasi Pengguna"
+                                    title={isCurrent ? "Edit Profil Saya" : "Edit Informasi Pengguna"}
                                   >
                                     <Edit3 size={14} />
                                   </button>
                                 )}
 
-                                {/* Delete User */}
-                                {canManage && !isCurrent && (
+                                {/* Delete User (Super Admin Only) */}
+                                {currentUser.role === 'super_admin' && !isCurrent && (
                                   <button
                                     onClick={() => {
                                       setSelectedUser(user);
@@ -690,6 +722,13 @@ export const UsersPage: React.FC<UsersPageProps> = ({
                                   >
                                     <Trash2 size={14} />
                                   </button>
+                                )}
+
+                                {/* Read-Only Indicator for standard users viewing other accounts */}
+                                {currentUser.role !== 'super_admin' && !isCurrent && (
+                                  <span className="text-[10px] text-slate-600 px-2 py-1 flex items-center gap-1 font-mono">
+                                    <Lock size={10} /> Terproteksi
+                                  </span>
                                 )}
                               </div>
                             </td>

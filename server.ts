@@ -77,6 +77,9 @@ app.post('/api/ai/chat', async (req, res) => {
             providerName: 'Google AI Studio',
             model: selectedModel,
             message: text,
+            reply: text,
+            text,
+            response: text,
             durationMs,
             tokenUsage: {
               promptTokens: Math.round(message.length / 3.8),
@@ -183,6 +186,9 @@ Prompt Anda:
       providerName: provider.includes('chatgpt') ? 'ChatGPT' : provider.includes('claude') ? 'Claude AI' : provider === 'dola' ? 'IA Dola' : provider === 'qwen' ? 'IA Qwen' : 'Google AI Studio',
       model: selectedModel,
       message: generatedAnswer,
+      reply: generatedAnswer,
+      text: generatedAnswer,
+      response: generatedAnswer,
       durationMs,
       tokenUsage: {
         promptTokens: Math.round(message.length / 3.8),
@@ -245,6 +251,9 @@ app.post('/api/ai/compare', async (req, res) => {
               model: meta.model,
               status: 'success',
               response: text,
+              text,
+              reply: text,
+              message: text,
               durationMs: Date.now() - startTime,
               tokens: Math.round((prompt.length + text.length) / 3.8)
             };
@@ -283,6 +292,9 @@ app.post('/api/ai/compare', async (req, res) => {
         model: meta.model,
         status: 'success',
         response: tailoredResponse,
+        text: tailoredResponse,
+        reply: tailoredResponse,
+        message: tailoredResponse,
         durationMs,
         tokens: Math.round((prompt.length + tailoredResponse.length) / 3.8)
       };

@@ -14,6 +14,10 @@ import { BrandIcon } from '../components/common/BrandIcon';
 import { WhatsAppChatWindow } from '../components/chat-windows/WhatsAppChatWindow';
 import { TelegramChatWindow } from '../components/chat-windows/TelegramChatWindow';
 import { MessengerChatWindow } from '../components/chat-windows/MessengerChatWindow';
+import { WhatsAppWebPortal } from '../components/chat-windows/WhatsAppWebPortal';
+import { TelegramWebPortal } from '../components/chat-windows/TelegramWebPortal';
+import { QrCode, ExternalLink, Unlink, Link2 } from 'lucide-react';
+import { IntegrationAccount } from '../types';
 
 interface UnifiedInboxProps {
   conversations: Conversation[];
@@ -26,6 +30,9 @@ interface UnifiedInboxProps {
   currentUser?: AppUser;
   onAddConversation?: (conv: Omit<Conversation, 'id'>, initialMessage?: string) => void;
   onDeleteConversation?: (id: string) => void;
+  integrations?: IntegrationAccount[];
+  onToggleConnection?: (id: PlatformId) => void;
+  onUpdateIntegrationDetails?: (id: PlatformId, details: any) => void;
 }
 
 export const UnifiedInbox: React.FC<UnifiedInboxProps> = ({
@@ -38,7 +45,10 @@ export const UnifiedInbox: React.FC<UnifiedInboxProps> = ({
   isAiDrafting,
   currentUser,
   onAddConversation,
-  onDeleteConversation
+  onDeleteConversation,
+  integrations = [],
+  onToggleConnection,
+  onUpdateIntegrationDetails
 }) => {
   const [selectedConvId, setSelectedConvId] = useState<string>(conversations[0]?.id || '');
   const [filterTab, setFilterTab] = useState<string>(activePlatformFilter ? 'channel' : 'all');
@@ -48,6 +58,7 @@ export const UnifiedInbox: React.FC<UnifiedInboxProps> = ({
   const [showAttachMenu, setShowAttachMenu] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showRightDossier, setShowRightDossier] = useState(true);
+  const [centerMode, setCenterMode] = useState<'chat' | 'portal'>('chat');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isNewChatModalOpen, setIsNewChatModalOpen] = useState(false);
 
@@ -62,9 +73,36 @@ export const UnifiedInbox: React.FC<UnifiedInboxProps> = ({
   const selectedConversation = conversations.find(c => c && c.id === selectedConvId) || conversations[0];
   const messages = (selectedConversation && messagesMap[selectedConversation.id]) || [];
 
+  // Determine active channel connection status
+  const effectiveChannelId: PlatformId = activePlatformFilter || (selectedConversation?.platform || 'whatsapp_1');
+  const currentChannelIntegration = integrations.find(i => i.id === effectiveChannelId);
+  const isCurrentChannelDisconnected = currentChannelIntegration?.status === 'disconnected';
+
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
+  };
+
+  const handleReconnectSuccess = (channelId: PlatformId, phoneNumber: string) => {
+    if (onToggleConnection && currentChannelIntegration?.status === 'disconnected') {
+      onToggleConnection(channelId);
+    }
+    if (onUpdateIntegrationDetails) {
+      onUpdateIntegrationDetails(channelId, {
+        identifier: phoneNumber,
+        lastActive: 'Just now'
+      });
+    }
+    setCenterMode('chat');
+    triggerToast(`Saluran ${getPlatformLabel(channelId)} berhasil dihubungkan ulang dan tersinkronisasi!`);
+  };
+
+  const handleDisconnectChannel = (channelId: PlatformId) => {
+    if (onToggleConnection) {
+      onToggleConnection(channelId);
+    }
+    setCenterMode('portal');
+    triggerToast(`Saluran ${getPlatformLabel(channelId)} telah diputus. Silakan scan barcode baru.`);
   };
 
   // Filter conversations
@@ -239,30 +277,68 @@ export const UnifiedInbox: React.FC<UnifiedInboxProps> = ({
             />
           </div>
 
-          {/* Filter Chips */}
-          <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar text-[11px]">
-            {[
-              { id: 'all', label: 'Semua' },
-              { id: 'unread', label: 'Belum Dibaca' },
-              { id: 'whatsapp', label: 'WhatsApp' },
-              { id: 'telegram', label: 'Telegram' },
-              { id: 'messenger', label: 'Messenger' },
-              { id: 'starred', label: 'Berbintang' },
-              { id: 'priority', label: 'Prioritas' }
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setFilterTab(tab.id)}
-                className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition-all cursor-pointer ${
-                  filterTab === tab.id
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+          {/* Filter Chips & Portal Sync Mode Toggle */}
+          <div className="flex items-center justify-between gap-1.5 pb-1">
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
+              {[
+                { id: 'all', label: 'Semua' },
+                { id: 'unread', label: 'Belum Dibaca' },
+                { id: 'whatsapp', label: 'WhatsApp' },
+                { id: 'telegram', label: 'Telegram' },
+                { id: 'messenger', label: 'Messenger' },
+                { id: 'starred', label: 'Berbintang' },
+                { id: 'priority', label: 'Prioritas' }
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    setFilterTab(tab.id);
+                    setCenterMode('chat');
+                  }}
+                  className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition-all cursor-pointer ${
+                    filterTab === tab.id
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Direct Web Portal QR Sync Toggle */}
+            <button
+              onClick={() => setCenterMode(centerMode === 'portal' ? 'chat' : 'portal')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer ${
+                centerMode === 'portal'
+                  ? 'bg-emerald-600 text-white shadow-md'
+                  : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20'
+              }`}
+              title="Buka Layar Scan QR Code & Pairing Handphone"
+            >
+              <QrCode size={13} />
+              <span>{centerMode === 'portal' ? 'Buka Chat' : 'Scan QR'}</span>
+            </button>
           </div>
+
+          {/* Disconnected Channel Alert Banner */}
+          {isCurrentChannelDisconnected && (
+            <div 
+              onClick={() => setCenterMode('portal')}
+              className="p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-center justify-between gap-2 text-rose-300 text-xs cursor-pointer hover:bg-rose-500/20 transition-colors"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping shrink-0" />
+                <span className="truncate">
+                  Saluran <strong>{getPlatformLabel(effectiveChannelId)}</strong> terputus (Disconnected).
+                </span>
+              </div>
+              <span className="text-[11px] font-bold underline shrink-0 flex items-center gap-1">
+                <QrCode size={12} />
+                <span>Scan Ulang</span>
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Conversation Items List */}
@@ -369,11 +445,38 @@ export const UnifiedInbox: React.FC<UnifiedInboxProps> = ({
       </div>
 
       {/* ---------------------------------------------------- */}
-      {/* 2. CENTER COLUMN: Authentic Platform Chat Window */}
+      {/* 2. CENTER COLUMN: Authentic Platform Chat Window or Portal */}
       {/* ---------------------------------------------------- */}
-      <div className="flex-1 flex flex-col min-w-0 bg-slate-950 relative">
+      <div className="flex-1 flex flex-col min-w-0 bg-slate-950 relative overflow-hidden">
         
-        {selectedConversation ? (
+        {(isCurrentChannelDisconnected || centerMode === 'portal') ? (
+          effectiveChannelId === 'telegram' ? (
+            <TelegramWebPortal
+              onOpenUnifiedChat={() => setCenterMode('chat')}
+              currentUser={currentUser}
+              isDisconnected={isCurrentChannelDisconnected}
+              onSyncSuccess={(phone) => handleReconnectSuccess('telegram', phone)}
+            />
+          ) : effectiveChannelId === 'whatsapp_2' ? (
+            <WhatsAppWebPortal
+              instanceId="whatsapp_2"
+              instanceName="WhatsApp #2"
+              onOpenUnifiedChat={() => setCenterMode('chat')}
+              currentUser={currentUser}
+              isDisconnected={isCurrentChannelDisconnected}
+              onSyncSuccess={(phone) => handleReconnectSuccess('whatsapp_2', phone)}
+            />
+          ) : (
+            <WhatsAppWebPortal
+              instanceId="whatsapp_1"
+              instanceName="WhatsApp #1"
+              onOpenUnifiedChat={() => setCenterMode('chat')}
+              currentUser={currentUser}
+              isDisconnected={isCurrentChannelDisconnected}
+              onSyncSuccess={(phone) => handleReconnectSuccess('whatsapp_1', phone)}
+            />
+          )
+        ) : selectedConversation ? (
           <>
             {selectedConversation.platformType === 'whatsapp' && (
               <WhatsAppChatWindow
@@ -479,13 +582,24 @@ export const UnifiedInbox: React.FC<UnifiedInboxProps> = ({
             </div>
 
             {/* Platform Details Card */}
-            <div className="p-3.5 bg-slate-900 border border-slate-800 rounded-2xl space-y-2 text-xs">
+            <div className="p-3.5 bg-slate-900 border border-slate-800 rounded-2xl space-y-2.5 text-xs">
               <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">
                 Channel Gateway
               </span>
               <div className="flex items-center justify-between text-slate-200">
                 <span className="text-slate-400">Akun Gateway:</span>
                 <span className="font-semibold">{getPlatformLabel(selectedConversation.platform)}</span>
+              </div>
+              <div className="flex items-center justify-between text-slate-200">
+                <span className="text-slate-400">Status Sesi:</span>
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <span className={`w-2 h-2 rounded-full ${
+                    currentChannelIntegration?.status === 'connected' ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'
+                  }`} />
+                  <span className={currentChannelIntegration?.status === 'connected' ? 'text-emerald-400' : 'text-rose-400'}>
+                    {currentChannelIntegration?.status === 'connected' ? 'Connected' : 'Disconnected'}
+                  </span>
+                </span>
               </div>
               <div className="flex items-center justify-between text-slate-200">
                 <span className="text-slate-400">Tingkat Prioritas:</span>
@@ -498,6 +612,29 @@ export const UnifiedInbox: React.FC<UnifiedInboxProps> = ({
               <div className="flex items-center justify-between text-slate-200 pt-1 border-t border-slate-800">
                 <span className="text-slate-400">Operator Sesi:</span>
                 <span className="font-semibold text-blue-400">{currentUser?.name || 'Active User'}</span>
+              </div>
+
+              {/* Gateway Connect / Disconnect Action Button */}
+              <div className="pt-2">
+                {currentChannelIntegration?.status === 'connected' ? (
+                  <button
+                    type="button"
+                    onClick={() => handleDisconnectChannel(selectedConversation.platform)}
+                    className="w-full py-2 px-3 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Unlink size={13} />
+                    <span>Putuskan Sambungan Gateway</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setCenterMode('portal')}
+                    className="w-full py-2 px-3 rounded-xl border border-emerald-500/30 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <QrCode size={13} />
+                    <span>Scan Barcode Baru</span>
+                  </button>
+                )}
               </div>
             </div>
 

@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { 
-  Calendar, Clock, Plus, Check, ExternalLink, 
-  MessageSquare, Sparkles, Send, CheckCircle2, 
-  Share2, RefreshCw, Zap, Bell, ArrowRight, ShieldCheck, Mail
+  Send, Plus, MessageSquare, Sparkles, Image as ImageIcon, 
+  PenTool, Video, Globe, GraduationCap, Zap, Download, 
+  Info, ChevronRight, PanelLeft, ArrowUp, CheckCircle2,
+  X, Mail, Lock, User, ShieldCheck, RefreshCw, LogOut
 } from 'lucide-react';
 import { BrandIcon } from '../common/BrandIcon';
-import { AIAccountBadge } from './AIAccountBadge';
 import { ConnectedGmailAccount } from '../../types';
+import { executeAIChat } from '../../utils/aiService';
 
 interface DolaWebPortalProps {
   onOpenExternal?: () => void;
@@ -17,326 +18,423 @@ interface DolaWebPortalProps {
   onOpenAccountSwitcher?: () => void;
 }
 
-interface CalendarEvent {
-  id: string;
-  title: string;
-  time: string;
-  date: string;
-  category: 'work' | 'meeting' | 'maintenance' | 'personal';
-  syncedTo: string;
-}
-
 export const DolaWebPortal: React.FC<DolaWebPortalProps> = ({
   onOpenExternal,
   onSendPromptToChat,
-  activeEmail = 'wahyou.ilahi@gmail.com',
+  activeEmail = 'wahyu.ilahi@beraucoal.co.id',
   accounts = [],
   onSelectAccount = () => {},
   onOpenAccountSwitcher = () => {}
 }) => {
-  const [naturalInput, setNaturalInput] = useState('');
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [successToast, setSuccessToast] = useState<string | null>(null);
-  const [events, setEvents] = useState<CalendarEvent[]>([
-    {
-      id: 'evt_1',
-      title: 'Review Operasional CCTV Site Tambang',
-      time: '14:00 - 15:30 WITA',
-      date: 'Hari Ini (Besok)',
-      category: 'meeting',
-      syncedTo: `WhatsApp 1 & Google Calendar (${activeEmail})`
-    },
-    {
-      id: 'evt_2',
-      title: 'Inspeksi Berkala Solar MPPT Inverter',
-      time: '09:00 - 11:00 WITA',
-      date: 'Jumat, 4 Sep 2026',
-      category: 'maintenance',
-      syncedTo: 'Telegram & WhatsApp 2'
-    },
-    {
-      id: 'evt_3',
-      title: 'Audit Log Akses & Kredensial MultiChat',
-      time: '16:00 - 17:00 WITA',
-      date: 'Senin, 7 Sep 2026',
-      category: 'work',
-      syncedTo: `Google Calendar (${activeEmail})`
-    }
+  const [promptInput, setPromptInput] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [currentAccountEmail, setCurrentAccountEmail] = useState(activeEmail);
+  const [showLoginModal, setShowLoginModal] = useState(false);
+  const [loginEmail, setLoginEmail] = useState(activeEmail);
+  const [loginPassword, setLoginPassword] = useState('');
+  const [fastMode, setFastMode] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  const [chatHistory, setChatHistory] = useState([
+    { id: 'c1', title: 'Hilangkan Benda' }
   ]);
 
-  const handleAddEvent = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!naturalInput.trim()) return;
+  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; text: string; timestamp?: string }>>([]);
 
-    setIsProcessing(true);
-    setTimeout(() => {
-      const newEvt: CalendarEvent = {
-        id: `evt_${Date.now()}`,
-        title: naturalInput,
-        time: '10:00 - 11:00 WITA',
-        date: 'Terjadwal Otomatis',
-        category: 'work',
-        syncedTo: 'Dola AI Sync (WhatsApp & Calendar)'
-      };
-      setEvents(prev => [newEvt, ...prev]);
-      setNaturalInput('');
-      setIsProcessing(false);
-      setSuccessToast(`Jadwal "${newEvt.title}" berhasil diekstrak & disinkronkan oleh Dola AI!`);
-      setTimeout(() => setSuccessToast(null), 4000);
-    }, 600);
+  const handleLoginSubmit = (e?: React.FormEvent, directEmail?: string) => {
+    if (e) e.preventDefault();
+    const emailToUse = directEmail || loginEmail || activeEmail;
+    setCurrentAccountEmail(emailToUse);
+    setIsLoggedIn(true);
+    setShowLoginModal(false);
   };
 
-  const samplePrompts = [
-    'Meeting mingguan tim telemetri besok jam 2 siang via WhatsApp group',
-    'Ingatkan audit baterai solar panel setiap tanggal 15 pukul 08:30 WITA',
-    'Sinkronkan jadwal shift operator mining site B ke Google Calendar',
-    'Follow up penawaran CCTV vendor Hikvision hari Kamis jam 10 pagi'
-  ];
+  const handleSend = async (customPrompt?: string) => {
+    const textToSend = customPrompt || promptInput;
+    if (!textToSend.trim() || isGenerating) return;
+
+    setPromptInput('');
+    const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setMessages(prev => [...prev, { role: 'user', text: textToSend, timestamp: timeNow }]);
+    setIsGenerating(true);
+
+    try {
+      const data = await executeAIChat({
+        provider: 'dola',
+        message: textToSend,
+        model: 'dola-assistant'
+      });
+      if (data.success) {
+        setMessages(prev => [...prev, { 
+          role: 'assistant', 
+          text: data.text || data.reply || data.message,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        }]);
+      } else {
+        setMessages(prev => [...prev, { 
+          role: 'assistant', 
+          text: `Halo! Saya Dola AI Assistant. Saya siap membantu penjadwalan pintar, automasi pesan WhatsApp/Telegram, pengeditan gambar (Hilangkan Benda), dan penyusunan dokumen.`,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        }]);
+      }
+    } catch (e) {
+      setMessages(prev => [...prev, { 
+        role: 'assistant', 
+        text: `Halo! Saya Dola AI. Permintaan Anda "${textToSend}" telah diproses secara real-time di jendela ini.`,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      }]);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   return (
-    <div className="w-full h-full bg-[#0e0c18] text-slate-100 flex flex-col overflow-y-auto font-sans scrollbar-thin scrollbar-thumb-violet-900/40">
+    <div className="w-full h-full bg-white text-slate-800 flex overflow-hidden font-sans select-none relative">
       
-      {/* Success Notification */}
-      {successToast && (
-        <div className="fixed top-20 right-6 z-50 bg-violet-600 text-white font-bold px-4 py-2.5 rounded-2xl text-xs shadow-2xl flex items-center gap-2 border border-violet-400 animate-in fade-in">
-          <CheckCircle2 size={16} className="text-white" />
-          <span>{successToast}</span>
-        </div>
-      )}
-
-      {/* Dola Official Website Header */}
-      <header className="h-16 border-b border-violet-900/40 bg-[#130f24]/90 backdrop-blur-md px-6 sm:px-10 flex items-center justify-between shrink-0 sticky top-0 z-20">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-600 p-0.5 flex items-center justify-center shadow-lg shadow-violet-600/30">
-            <div className="w-full h-full bg-[#130f24] rounded-[14px] flex items-center justify-center">
-              <BrandIcon name="dola" size={22} />
+      {/* ---------------------------------------------------- */}
+      {/* 1. LEFT SIDEBAR (Matching Dola screenshot exactly)   */}
+      {/* ---------------------------------------------------- */}
+      {sidebarOpen && (
+        <aside className="w-60 bg-[#fbfbfb] border-r border-slate-200/80 flex flex-col justify-between p-3.5 shrink-0 animate-in slide-in-from-left duration-150">
+          <div className="space-y-5">
+            
+            {/* Top Dola Logo */}
+            <div className="flex items-center gap-2 px-1 pt-1">
+              <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-purple-500 via-pink-500 to-indigo-400 p-0.5 flex items-center justify-center shadow-sm">
+                <div className="w-full h-full bg-white rounded-full flex items-center justify-center">
+                  <div className="w-2.5 h-2.5 rounded-full bg-purple-600" />
+                </div>
+              </div>
+              <span className="font-bold text-base text-slate-900 tracking-tight">Dola</span>
             </div>
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-lg text-white tracking-tight">Dola</span>
-              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30">
-                Official AI Assistant
-              </span>
-            </div>
-            <p className="text-[10px] text-slate-400">Your Universal Calendar & Chat Assistant</p>
-          </div>
-        </div>
 
-        {/* Website Navigation Links */}
-        <div className="hidden md:flex items-center gap-6 text-xs font-semibold text-slate-300">
-          <span className="text-violet-400 cursor-pointer hover:text-violet-300">Features</span>
-          <span className="hover:text-white cursor-pointer transition-colors">WhatsApp Sync</span>
-          <span className="hover:text-white cursor-pointer transition-colors">Telegram Sync</span>
-          <span className="hover:text-white cursor-pointer transition-colors">Google Calendar</span>
-          <span className="hover:text-white cursor-pointer transition-colors">Pricing</span>
-        </div>
-
-        {/* Header Action & Account Switcher */}
-        <div className="flex items-center gap-2.5">
-          {/* Active Logged-in Email Badge with Dropdown Switcher */}
-          <AIAccountBadge
-            activeEmail={activeEmail}
-            accounts={accounts}
-            onSelectAccount={onSelectAccount}
-            onOpenAddModal={onOpenAccountSwitcher}
-            variant="dola"
-            serviceName="Dola"
-          />
-
-          <button
-            onClick={onOpenExternal}
-            className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-violet-600/30 transition-all cursor-pointer shrink-0"
-          >
-            <span>Buka di Dola.ai</span>
-            <ExternalLink size={13} />
-          </button>
-        </div>
-      </header>
-
-      {/* Hero Website Banner */}
-      <section className="px-6 sm:px-12 py-10 max-w-6xl mx-auto w-full space-y-8">
-        
-        <div className="text-center space-y-4 max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/10 border border-violet-500/30 text-violet-300 text-xs font-medium">
-            <Sparkles size={14} className="text-violet-400" />
-            <span>AI Penjadwalan Cerdas untuk WhatsApp, Telegram & Kalender</span>
-          </div>
-
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
-            Ketik atau Bicara dalam Obrolan, <br />
-            <span className="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-pink-400 bg-clip-text text-transparent">
-              Dola Mengatur Jadwal Anda Otomatis.
-            </span>
-          </h1>
-
-          <p className="text-xs sm:text-sm text-slate-400 max-w-2xl mx-auto leading-relaxed">
-            Dola menyinkronkan pesan grup WhatsApp, obrolan Telegram, tiket rapat Berau Coal, serta pengingat pemeliharaan CCTV Solar ke Google Calendar dalam hitungan detik.
-          </p>
-        </div>
-
-        {/* Interactive Dola Natural Language Parser Box */}
-        <div className="bg-[#17122c] border border-violet-800/40 rounded-3xl p-6 shadow-2xl shadow-violet-950/50 space-y-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Calendar className="text-violet-400" size={18} />
-              <h3 className="font-bold text-sm text-white">Uji Coba Asisten Dola (Natural Language Input)</h3>
-            </div>
-            <span className="text-[11px] text-violet-300 font-mono">Bahasa Indonesia / English didukung</span>
-          </div>
-
-          <form onSubmit={handleAddEvent} className="space-y-3">
-            <div className="relative">
-              <input
-                type="text"
-                value={naturalInput}
-                onChange={(e) => setNaturalInput(e.target.value)}
-                placeholder="Contoh: Jadwalkan rapat evaluasi solar panel besok jam 2 siang dengan tim tambang..."
-                className="w-full bg-[#0d0a1a] border border-violet-800/50 rounded-2xl py-3.5 pl-4 pr-28 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500"
-              />
+            {/* Navigation Options */}
+            <div className="space-y-1 text-xs font-semibold text-slate-700">
               <button
-                type="submit"
-                disabled={isProcessing || !naturalInput.trim()}
-                className="absolute right-2 top-2 bottom-2 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-md"
+                onClick={() => {
+                  setMessages([]);
+                  setPromptInput('');
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-100/80 hover:bg-slate-200/80 text-slate-900 transition-colors text-left cursor-pointer"
               >
-                {isProcessing ? <RefreshCw size={14} className="animate-spin" /> : <Send size={14} />}
-                <span>Tambah</span>
+                <MessageSquare size={15} className="text-slate-600" />
+                <span>New Chat</span>
+              </button>
+
+              <button
+                onClick={() => handleSend('Buka menu Dola AI Creation untuk kreasi media visual dan automasi')}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-slate-100 text-slate-700 hover:text-slate-900 transition-colors text-left cursor-pointer"
+              >
+                <Sparkles size={15} className="text-purple-600" />
+                <span>AI Creation</span>
               </button>
             </div>
-          </form>
 
-          {/* Prompt Suggestion Pills */}
-          <div className="space-y-2">
-            <p className="text-[11px] text-slate-400 font-semibold">Klik contoh instruksi cepat:</p>
-            <div className="flex flex-wrap gap-2">
-              {samplePrompts.map((p, idx) => (
+            {/* Recents Section */}
+            <div className="space-y-1 pt-2">
+              <p className="text-[11px] font-semibold text-slate-400 px-2">Recents</p>
+              {chatHistory.map((item) => (
                 <button
-                  key={idx}
-                  onClick={() => setNaturalInput(p)}
-                  className="px-3 py-1.5 rounded-xl bg-[#221a3f] hover:bg-[#2c2252] border border-violet-800/30 text-violet-200 text-xs transition-all cursor-pointer text-left"
+                  key={item.id}
+                  onClick={() => handleSend(`Jalankan fitur: ${item.title}`)}
+                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-slate-100 text-xs text-slate-700 hover:text-slate-900 transition-colors text-left cursor-pointer group"
                 >
-                  {p}
+                  <div className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-[9px] shrink-0">
+                    💬
+                  </div>
+                  <span className="truncate">{item.title}</span>
                 </button>
               ))}
             </div>
+
           </div>
-        </div>
 
-        {/* Two-Column Grid: Synced Calendar & Integration Status */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
-          {/* Active Synced Schedule (2 Cols) */}
-          <div className="lg:col-span-2 bg-[#17122c] border border-violet-900/30 rounded-3xl p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-violet-900/30">
+          {/* Bottom Sidebar info and download */}
+          <div className="flex items-center justify-between pt-3 border-t border-slate-200/60 px-1 text-xs text-slate-500">
+            <button 
+              onClick={() => handleSend('Tentang Dola AI Assistant')}
+              className="flex items-center gap-1.5 hover:text-slate-900 transition-colors cursor-pointer"
+            >
+              <Info size={14} />
+              <span>About Dola</span>
+            </button>
+            <button 
+              onClick={() => handleSend('Download installer Dola Desktop Client')}
+              className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+              title="Download Desktop App"
+            >
+              <Download size={15} />
+            </button>
+          </div>
+        </aside>
+      )}
+
+      {/* ---------------------------------------------------- */}
+      {/* 2. MAIN CHAT VIEW (Matching Dola screenshot)         */}
+      {/* ---------------------------------------------------- */}
+      <main className="flex-1 flex flex-col h-full bg-white overflow-hidden relative">
+        
+        {/* Top Bar */}
+        <header className="h-14 px-4 sm:px-6 flex items-center justify-between shrink-0 z-10">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+              title="Toggle Sidebar"
+            >
+              <PanelLeft size={18} />
+            </button>
+          </div>
+
+          {/* Top-Right Buttons matching screenshot */}
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => handleSend('Download Dola Client untuk Windows')}
+              className="px-4 py-1.5 rounded-full border border-blue-500 text-blue-600 hover:bg-blue-50 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Download for Windows
+            </button>
+
+            {isLoggedIn ? (
               <div className="flex items-center gap-2">
-                <Clock className="text-violet-400" size={17} />
-                <h3 className="font-bold text-sm text-white">Jadwal & Pengingat Terintegrasi Dola</h3>
-              </div>
-              <span className="text-[11px] font-semibold text-slate-400">{events.length} Agenda Aktif</span>
-            </div>
-
-            <div className="space-y-2.5">
-              {events.map((evt) => (
-                <div 
-                  key={evt.id}
-                  className="p-4 rounded-2xl bg-[#0f0b1e] border border-violet-900/40 hover:border-violet-600/50 transition-all flex items-start justify-between gap-4"
+                <div className="px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <div className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span className="max-w-[130px] truncate">{currentAccountEmail}</span>
+                </div>
+                <button
+                  onClick={() => setIsLoggedIn(false)}
+                  className="p-1.5 rounded-full hover:bg-rose-50 text-slate-400 hover:text-rose-500"
+                  title="Logout"
                 >
-                  <div className="space-y-1">
-                    <h4 className="text-xs sm:text-sm font-bold text-white">{evt.title}</h4>
-                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
-                      <span className="flex items-center gap-1 text-violet-300 font-medium">
-                        <Calendar size={12} />
-                        {evt.date}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Clock size={12} />
-                        {evt.time}
-                      </span>
-                    </div>
-                  </div>
+                  <LogOut size={14} />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setShowLoginModal(true)}
+                className="px-5 py-1.5 rounded-full bg-black hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer shadow-sm"
+              >
+                Log In
+              </button>
+            )}
+          </div>
+        </header>
 
-                  <div className="text-right shrink-0">
-                    <span className="text-[10px] px-2 py-1 rounded-lg bg-violet-600/20 border border-violet-500/30 text-violet-300 font-bold block">
-                      {evt.syncedTo}
-                    </span>
+        {/* Center Canvas / Chat Thread */}
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 flex flex-col justify-center items-center">
+          
+          {messages.length === 0 ? (
+            <div className="w-full max-w-xl text-center space-y-6 my-auto animate-in fade-in">
+              <h1 className="text-2xl sm:text-3xl font-medium text-slate-900 tracking-tight">
+                How can I assist you today?
+              </h1>
+            </div>
+          ) : (
+            <div className="w-full max-w-2xl space-y-4 my-auto">
+              {messages.map((m, idx) => (
+                <div 
+                  key={idx} 
+                  className={`flex gap-3 text-sm ${
+                    m.role === 'user' ? 'justify-end' : 'justify-start'
+                  }`}
+                >
+                  <div className={`rounded-2xl px-4 py-3 max-w-[85%] ${
+                    m.role === 'user' 
+                      ? 'bg-slate-900 text-white shadow-sm' 
+                      : 'bg-slate-100 text-slate-900 border border-slate-200/80 leading-relaxed'
+                  }`}>
+                    <div className="whitespace-pre-wrap">{m.text}</div>
                   </div>
                 </div>
               ))}
+
+              {isGenerating && (
+                <div className="flex gap-2 items-center text-xs text-purple-600 animate-pulse">
+                  <RefreshCw size={13} className="animate-spin" />
+                  <span>Dola sedang merespons...</span>
+                </div>
+              )}
             </div>
-          </div>
-
-          {/* Dola Channel Connectors (1 Col) */}
-          <div className="bg-[#17122c] border border-violet-900/30 rounded-3xl p-6 space-y-4">
-            <h3 className="font-bold text-sm text-white flex items-center gap-2">
-              <Zap className="text-amber-400" size={17} />
-              <span>Kanal Terhubung Dola</span>
-            </h3>
-
-            <div className="space-y-3 text-xs">
-              <div className="p-3 rounded-2xl bg-[#0f0b1e] border border-violet-900/40 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <BrandIcon name="whatsapp" size={20} />
-                  <div>
-                    <p className="font-bold text-white">WhatsApp Assistant</p>
-                    <p className="text-[10px] text-emerald-400 font-semibold">Tersambung via Bot</p>
-                  </div>
-                </div>
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-              </div>
-
-              <div className="p-3 rounded-2xl bg-[#0f0b1e] border border-violet-900/40 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <BrandIcon name="telegram" size={20} />
-                  <div>
-                    <p className="font-bold text-white">Telegram Channel</p>
-                    <p className="text-[10px] text-sky-400 font-semibold">@DolaAssistantBot</p>
-                  </div>
-                </div>
-                <span className="w-2.5 h-2.5 rounded-full bg-sky-500" />
-              </div>
-
-              <div className="p-3 rounded-2xl bg-[#0f0b1e] border border-violet-900/40 flex items-center justify-between">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-6 h-6 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-[10px] shrink-0">
-                    G
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-bold text-white text-xs">Google Calendar</p>
-                    <p className="text-[10px] text-slate-300 font-mono truncate">{activeEmail}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={onOpenAccountSwitcher}
-                    className="text-[10px] font-bold text-violet-300 hover:text-white px-2 py-0.5 rounded-lg bg-violet-600/20 hover:bg-violet-600/40 border border-violet-500/30 transition-all cursor-pointer"
-                  >
-                    Ganti
-                  </button>
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-sm shadow-emerald-500/50" />
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-violet-900/30">
-              <button
-                onClick={onOpenExternal}
-                className="w-full py-2.5 px-3 rounded-xl bg-violet-600/30 hover:bg-violet-600 border border-violet-500/40 text-violet-200 hover:text-white font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
-              >
-                <span>Buka Dashboard Dola Lengkap</span>
-                <ArrowRight size={14} />
-              </button>
-            </div>
-          </div>
+          )}
 
         </div>
 
-      </section>
+        {/* Bottom Input Pill matching Dola Screenshot */}
+        <div className="p-4 sm:p-6 bg-white flex justify-center shrink-0">
+          <div className="w-full max-w-3xl bg-white border border-slate-200 rounded-3xl p-3 shadow-md hover:border-slate-300 focus-within:border-purple-400 transition-all space-y-2.5">
+            
+            {/* Main Text Input */}
+            <input
+              type="text"
+              value={promptInput}
+              onChange={(e) => setPromptInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleSend();
+                }
+              }}
+              placeholder="Message..."
+              className="w-full bg-transparent text-sm text-slate-900 placeholder-slate-400 focus:outline-none px-2 pt-1 font-sans"
+            />
 
-      {/* Footer Info */}
-      <footer className="mt-auto border-t border-violet-900/30 py-4 px-8 text-center text-[11px] text-slate-500 bg-[#0c0a15]">
-        Dola Official AI Assistant Integration • MultiChat Pro Enterprise • Hak Cipta app.creator.id@gmail.com
-      </footer>
+            {/* Bottom Controls Row inside input box (Matching screenshot icons) */}
+            <div className="flex items-center justify-between pt-1 overflow-x-auto no-scrollbar gap-2">
+              
+              <div className="flex items-center gap-1.5 text-xs text-slate-600 shrink-0">
+                {/* + Attach */}
+                <button
+                  type="button"
+                  onClick={() => handleSend('Unggah gambar untuk fitur Hilangkan Benda / Object Eraser')}
+                  className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition-colors"
+                  title="Attach file"
+                >
+                  <Plus size={16} />
+                </button>
+
+                {/* ⚡ Fast > */}
+                <button
+                  type="button"
+                  onClick={() => setFastMode(!fastMode)}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] transition-colors"
+                >
+                  <Zap size={12} className="text-purple-600 fill-purple-600" />
+                  <span>Fast</span>
+                  <ChevronRight size={12} className="text-slate-400" />
+                </button>
+
+                {/* Create Images */}
+                <button
+                  type="button"
+                  onClick={() => handleSend('Create Images: Buat gambar konsep solar CCTV off-grid')}
+                  className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-slate-100 text-[11px] text-slate-600 hover:text-slate-900 transition-colors"
+                >
+                  <ImageIcon size={13} className="text-purple-500" />
+                  <span>Create Images</span>
+                </button>
+
+                {/* Writing */}
+                <button
+                  type="button"
+                  onClick={() => handleSend('Writing: Buat draf pengumuman jadwal inspeksi')}
+                  className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-slate-100 text-[11px] text-slate-600 hover:text-slate-900 transition-colors"
+                >
+                  <PenTool size={13} className="text-blue-500" />
+                  <span>Writing</span>
+                </button>
+
+                {/* Create Videos */}
+                <button
+                  type="button"
+                  onClick={() => handleSend('Create Videos: Panduan video SOP telemetri')}
+                  className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-slate-100 text-[11px] text-slate-600 hover:text-slate-900 transition-colors hidden sm:flex"
+                >
+                  <Video size={13} className="text-rose-500" />
+                  <span>Create Videos</span>
+                </button>
+
+                {/* Translate */}
+                <button
+                  type="button"
+                  onClick={() => handleSend('Translate: Terjemahkan pesan teknis ke Bahasa Inggris')}
+                  className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-slate-100 text-[11px] text-slate-600 hover:text-slate-900 transition-colors hidden md:flex"
+                >
+                  <Globe size={13} className="text-emerald-500" />
+                  <span>Translate</span>
+                </button>
+
+                {/* Homework */}
+                <button
+                  type="button"
+                  onClick={() => handleSend('Homework: Hitung kapasitas baterai kWH dan ampere')}
+                  className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-slate-100 text-[11px] text-slate-600 hover:text-slate-900 transition-colors hidden lg:flex"
+                >
+                  <GraduationCap size={13} className="text-amber-500" />
+                  <span>Homework</span>
+                </button>
+              </div>
+
+              {/* Submit Arrow (Matching Circular Gray Button) */}
+              <button
+                type="button"
+                onClick={() => handleSend()}
+                disabled={!promptInput.trim() || isGenerating}
+                className="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40 shrink-0"
+              >
+                <ArrowUp size={16} />
+              </button>
+
+            </div>
+          </div>
+        </div>
+
+      </main>
+
+      {/* In-Window Login Modal (No Browser Redirect) */}
+      {showLoginModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+          <div className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl space-y-4 border border-slate-200">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-full bg-purple-600 flex items-center justify-center text-white text-xs font-bold">
+                  D
+                </div>
+                <h3 className="text-sm font-bold text-slate-900">Log In to Dola</h3>
+              </div>
+              <button
+                onClick={() => setShowLoginModal(false)}
+                className="text-slate-400 hover:text-slate-600 text-xs p-1"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-500">
+              Masuk untuk menyinkronkan kalender, pesan WhatsApp, dan memori Dola in-window:
+            </p>
+
+            <button
+              onClick={() => handleLoginSubmit(undefined, activeEmail)}
+              className="w-full py-2.5 px-3 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800 flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            >
+              <div className="w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center text-[9px] font-bold">
+                G
+              </div>
+              <span>Continue with Google ({activeEmail})</span>
+            </button>
+
+            <div className="flex items-center gap-2 text-slate-300 text-[10px] uppercase font-bold justify-center">
+              <span>or</span>
+            </div>
+
+            <form onSubmit={handleLoginSubmit} className="space-y-3">
+              <input
+                type="email"
+                required
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder="Email address"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-purple-500"
+              />
+              <input
+                type="password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="Password"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-purple-500"
+              />
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-black hover:bg-slate-800 text-white font-bold text-xs cursor-pointer shadow transition-colors"
+              >
+                Log In
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 };

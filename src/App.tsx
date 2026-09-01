@@ -441,6 +441,39 @@ export default function App() {
     }, 2500);
   };
 
+  const handleAddConversation = (newConvData: Omit<Conversation, 'id'>, initialMessage?: string) => {
+    const newId = `conv_${Date.now()}`;
+    const newConv: Conversation = {
+      ...newConvData,
+      id: newId,
+      unreadCount: 0,
+      lastMessage: initialMessage || 'Percakapan baru dimulai',
+      lastMessageTimestamp: 'Just now',
+      userId: currentUser.id
+    };
+    setConversations(prev => [newConv, ...prev]);
+
+    if (initialMessage) {
+      const initialMsgObj: ChatMessage = {
+        id: `msg_${Date.now()}`,
+        conversationId: newId,
+        sender: 'me',
+        text: initialMessage,
+        platform: newConv.platform,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        status: 'delivered'
+      };
+      setMessagesMap(prev => ({
+        ...prev,
+        [newId]: [initialMsgObj]
+      }));
+    }
+  };
+
+  const handleDeleteConversation = (id: string) => {
+    setConversations(prev => prev.filter(c => c.id !== id));
+  };
+
   const handleToggleStarConversation = (id: string) => {
     setConversations(prev => prev.map(c => c.id === id ? { ...c, isStarred: !c.isStarred } : c));
   };
@@ -604,6 +637,12 @@ export default function App() {
               onToggleStarConversation={handleToggleStarConversation}
               onDraftWithAI={handleDraftWithAI}
               isAiDrafting={isAiDrafting}
+              currentUser={currentUser}
+              onAddConversation={handleAddConversation}
+              onDeleteConversation={handleDeleteConversation}
+              integrations={integrations}
+              onToggleConnection={handleToggleConnection}
+              onUpdateIntegrationDetails={handleUpdateIntegrationDetails}
             />
           )}
 
