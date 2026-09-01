@@ -36,6 +36,7 @@ import {
 } from './types';
 import { ROLE_METADATA } from './utils/rbac';
 import { Language, TRANSLATIONS } from './utils/i18n';
+import { executeAIChat } from './utils/aiService';
 
 const USERS_STORAGE_KEY = 'multichat_users_v2';
 const CURRENT_USER_STORAGE_KEY = 'multichat_current_user_v2';
@@ -410,35 +411,8 @@ export default function App() {
     };
     setAuditLogs(prev => [newLog, ...prev]);
 
-    // Simulated contact auto-reply after 2.5s
-    setTimeout(() => {
-      const replyMsg: ChatMessage = {
-        id: `msg_reply_${Date.now()}`,
-        conversationId,
-        sender: 'them',
-        text: `Terima kasih atas informasinya. Pesan ini diterima dan sedang diproses oleh tim operasional.`,
-        platform,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        status: 'read'
-      };
-
-      setMessagesMap(prev => ({
-        ...prev,
-        [conversationId]: [...(prev[conversationId] || []), replyMsg]
-      }));
-
-      setConversations(prev => prev.map(c => {
-        if (c.id === conversationId) {
-          return {
-            ...c,
-            lastMessage: replyMsg.text,
-            lastMessageTimestamp: 'Just now',
-            unreadCount: (c.unreadCount || 0) + 1
-          };
-        }
-        return c;
-      }));
-    }, 2500);
+    // IMPORTANT: sending a WhatsApp/Telegram message must not fabricate a contact reply.
+    // A real inbound reply must arrive from the channel webhook/gateway.
   };
 
   const handleAddConversation = (newConvData: Omit<Conversation, 'id'>, initialMessage?: string) => {
@@ -478,27 +452,31 @@ export default function App() {
     setConversations(prev => prev.map(c => c.id === id ? { ...c, isStarred: !c.isStarred } : c));
   };
 
-  const handleDraftWithAI = async (context: string, callback: (text: string) => void) => {
+  const handleDraftWithAI = async (
+    context: string,
+    callback: (text: string) => void
+  ) => {
     setIsAiDrafting(true);
+
     try {
-      const response = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          provider: 'aistudio',
-          message: `Sebagai asisten customer service profesional dan ramah di MultiChat, buatkan draf balasan singkat, solutif, dan profesional untuk pesan berikut: "${context}"`,
-          model: 'gemini-3.7-flash',
-          temperature: 0.6
-        })
+      // Use the AI provider currently selected in AI Workspace.
+      // The old implementation always routed drafts to Gemini, regardless
+      // of which AI the user selected.
+      const response = await executeAIChat({
+        provider: activeAIProvider,
+        message: context,
+        model: undefined,
+        systemPrompt:
+          'You are a professional customer-service writing assistant. Rewrite the customer message into a concise, helpful, polite reply. Do not introduce yourself, do not mention the AI provider, and do not add analysis unless the user asks for it.',
+        temperature: 0.6
       });
-      const data = await response.json();
-      if (data.success && data.message) {
-        callback(data.message.trim());
-      } else {
-        callback(`Baik, pesan Anda telah kami terima dan kami koordinasikan segera dengan tim teknis kami. Terima kasih atas konfirmasinya!`);
-      }
-    } catch (e) {
-      callback(`Halo, terima kasih telah menghubungi kami. Kami sedang meninjau detail permintaan Anda dan akan segera memberikan pembaruan.`);
+
+      callback(response.text.trim());
+    } catch (error) {
+      console.error('AI Draft Error:', error);
+      callback(
+        'Maaf, draf AI tidak dapat dibuat saat ini. Periksa konfigurasi provider AI yang sedang dipilih.'
+      );
     } finally {
       setIsAiDrafting(false);
     }

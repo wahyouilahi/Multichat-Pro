@@ -1,62 +1,45 @@
-# MultiChat Pro
+<div align="center">
+<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
+</div>
 
-MultiChat Pro is a multi-provider AI workspace with a unified chat UI.
+# Run and deploy your AI Studio app
 
-## Important AI architecture
+This contains everything you need to run your app locally.
 
-The app must call the real provider APIs. It no longer generates fake provider responses in the browser. If a provider is not configured, the UI shows the connector error instead of pretending to be ChatGPT, Claude, Qwen, Gemini, or Dola.
+View your app in AI Studio: https://ai.studio/apps/ba9c1117-9782-41a6-8085-acbd6fe8c201
 
-For Vercel, the API functions are:
+## Run Locally
 
-- `/api/ai/chat`
-- `/api/ai/compare`
+**Prerequisites:**  Node.js
 
-They are implemented under `api/ai/` and share the provider adapter in `src/server/aiProvider.ts`.
 
-## Environment variables
+1. Install dependencies:
+   `npm install`
+2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+3. Run the app:
+   `npm run dev`
 
-Configure these in **Vercel → Project → Settings → Environment Variables** (do not put real API keys in source code):
 
-```text
-GEMINI_API_KEY=
-GEMINI_MODEL=gemini-3.7-flash
+## AI Provider Routing (real API mode)
 
-OPENAI_API_KEY=
-OPENAI_MODEL=gpt-5.6-luna
-OPENAI_MODEL_FAST=gpt-5.6-luna
+MultiChat Pro now uses `/api/ai/chat` as a server-side provider router. It does **not** generate fake/simulated answers when a provider is unavailable.
 
-ANTHROPIC_API_KEY=
-ANTHROPIC_MODEL=claude-sonnet-5
-ANTHROPIC_MODEL_FAST=claude-haiku-4-5
-ANTHROPIC_MAX_TOKENS=4096
+Configure provider credentials in `.env` (never in frontend/localStorage):
 
-DASHSCOPE_API_KEY=
-QWEN_MODEL=qwen3.8-max
-QWEN_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+- `GEMINI_API_KEY` for Google AI Studio / Gemini
+- `OPENAI_API_KEY` (or existing `OPENAI_API_KEY_1`) for ChatGPT/OpenAI
+- `ANTHROPIC_API_KEY` (or existing `CLAUDE_API_KEY_1`) for Claude
+- `QWEN_API_KEY` / `DASHSCOPE_API_KEY` for Qwen DashScope
+- `DOLA_API_URL` + `DOLA_API_KEY` only when an authorized Dola API/gateway is available
 
-# Optional, only if you have an authorized Dola-compatible API endpoint
-DOLA_API_URL=
-DOLA_API_KEY=
-DOLA_MODEL=dola-assistant-v2
-```
+If a key is missing or an API call fails, the UI now shows the actual provider error instead of a generic bot response.
 
-## Local development
+### Important
 
-```bash
-npm install
-npm run dev
-```
+The AI chat mode sends the user's prompt directly to the selected provider. It no longer injects the old:
+- "Halo! Saya adalah..."
+- "Pertanyaan / Instruksi Anda"
+- "Jawaban & Analisis Rekomendasi"
+- "Gunakan AI Compare..."
 
-For a local `.env`, copy `.env.example` to `.env` and fill in the keys.
-
-## Deploy to Vercel
-
-1. Push the project to GitHub.
-2. Import the repository into Vercel.
-3. Add the provider API keys as Vercel Environment Variables.
-4. Redeploy.
-5. Test `/api/health` and then send a simple prompt such as `buatkan pantun Indonesia merdeka`.
-
-## Security
-
-API keys stay server-side. Do not add them to `VITE_*` variables or browser code.
+templates into normal chat responses.

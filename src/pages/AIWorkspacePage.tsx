@@ -65,7 +65,7 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
   const [activeProvider, setActiveProvider] = useState<PlatformId>(normalizedInitialProvider);
   
   // Default to 'website' so clicking any AI immediately displays its official default website interface!
-  const [viewMode, setViewMode] = useState<'website' | 'chat'>('website');
+  const [viewMode, setViewMode] = useState<'website' | 'chat'>('chat');
 
   // Sync state whenever parent navigates to a new provider
   React.useEffect(() => {
@@ -87,7 +87,7 @@ export const AIWorkspacePage: React.FC<AIWorkspacePageProps> = ({
     return 'gemini-3.7-flash';
   });
   const [temperature, setTemperature] = useState<number>(0.7);
-  const [systemPrompt, setSystemPrompt] = useState<string>('You are an enterprise AI assistant powering operations for MultiChat Pro.');
+  const [systemPrompt, setSystemPrompt] = useState<string>('You are a helpful AI assistant. Follow the user’s instructions directly, answer in the user’s language, and do not introduce yourself or mention MultiChat Pro unless the user asks.');
   const [showConfigDrawer, setShowConfigDrawer] = useState(false);
   const [showArtifactDrawer, setShowArtifactDrawer] = useState(false);
   const [isGmailModalOpen, setIsGmailModalOpen] = useState(false);
